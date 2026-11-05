@@ -5,14 +5,15 @@ struct MyEventsView: View {
 
     var body: some View {
         // Real Upcoming / Hosting / Past lists arrive in SC-07.
-        EmptyStateView(
-            systemImage: "calendar",
-            title: "No events yet",
-            message: "Find a game nearby or host your own.",
-            actionTitle: "Discover events",
-            action: onDiscover
-        )
-        .frame(maxHeight: .infinity)
+        CenteredScrollView {
+            EmptyStateView(
+                systemImage: "calendar",
+                title: "No events yet",
+                message: "Find a game nearby or host your own.",
+                actionTitle: "Discover events",
+                action: onDiscover
+            )
+        }
         .background(Theme.Colors.background)
         .navigationTitle("My events")
     }

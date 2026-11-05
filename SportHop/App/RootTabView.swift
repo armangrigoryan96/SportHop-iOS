@@ -9,6 +9,7 @@ enum AppTab: Hashable, CaseIterable {
 struct RootTabView: View {
     @Environment(ProtectedActionGate.self) private var gate
     @Environment(NetworkMonitor.self) private var network
+    @Environment(Analytics.self) private var analytics
     @State private var selection: AppTab = .discover
 
     var body: some View {
@@ -40,6 +41,9 @@ struct RootTabView: View {
         .sheet(isPresented: $gate.isSignInPresented) {
             SignInView()
         }
+        .onChange(of: gate.isSignInPresented) { _, isPresented in
+            if isPresented { analytics.track(.signInPrompted) }
+        }
     }
 }
 
@@ -51,5 +55,6 @@ struct RootTabView: View {
         .environment(ProtectedActionGate(session: session))
         .environment(NetworkMonitor(isOnline: false))
         .environment(ConfigStore(service: MockConfigService()))
+        .environment(Analytics(sink: LoggingAnalyticsSink()))
 }
 #endif

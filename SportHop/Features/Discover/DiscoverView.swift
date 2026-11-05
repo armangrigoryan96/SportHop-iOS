@@ -3,6 +3,7 @@ import SwiftUI
 struct DiscoverView: View {
     @Environment(ProtectedActionGate.self) private var gate
     @Environment(ConfigStore.self) private var configStore
+    @Environment(Analytics.self) private var analytics
     @Environment(\.locale) private var locale
     @State private var isCreatingEvent = false
     /// nil = "All". Real filtering arrives with the event list in SC-04.
@@ -30,7 +31,10 @@ struct DiscoverView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    gate.perform(.createEvent) { isCreatingEvent = true }
+                    gate.perform(.createEvent) {
+                        analytics.track(.createEventOpened)
+                        isCreatingEvent = true
+                    }
                 } label: {
                     Label("Create event", systemImage: "plus")
                 }
@@ -83,6 +87,7 @@ struct CreateEventPlaceholderView: View {
         .environment(session)
         .environment(ProtectedActionGate(session: session))
         .environment(store)
+        .environment(Analytics(sink: LoggingAnalyticsSink()))
         .task { await store.load() }
 }
 #endif

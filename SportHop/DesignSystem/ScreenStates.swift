@@ -32,6 +32,22 @@ struct LoadStateView<Value, Content: View, Skeleton: View, Empty: View>: View {
     }
 }
 
+/// Centers content vertically when it fits and scrolls when it doesn't
+/// (large accessibility text on small phones).
+struct CenteredScrollView<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content()
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
 /// Explains why a list is empty and offers the next step.
 struct EmptyStateView: View {
     let systemImage: String

@@ -11,6 +11,9 @@ struct APIEnvelope<Value: Decodable>: Decodable {
     }
 }
 
+/// For commands whose response data the app doesn't need.
+struct IgnoredData: Decodable {}
+
 /// Thin HTTP client for the `api` Edge Function. Business rules stay on the server;
 /// this only sends requests, attaches the session and maps errors.
 struct APIClient: Sendable {
@@ -29,17 +32,35 @@ struct APIClient: Sendable {
         return decoder
     }()
 
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = .sortedKeys
+        return encoder
+    }()
+
     func get<Value: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> APIEnvelope<Value> {
         var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)
         if !query.isEmpty { components?.queryItems = query }
         guard let url = components?.url else { throw APIError.invalidResponse }
+        return try await send(await makeRequest(url: url, method: "GET"))
+    }
 
+    func post<Body: Encodable, Value: Decodable>(_ path: String, body: Body) async throws -> APIEnvelope<Value> {
+        var request = await makeRequest(url: baseURL.appending(path: path), method: "POST")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try Self.encoder.encode(body)
+        return try await send(request)
+    }
+
+    private func makeRequest(url: URL, method: String) async -> URLRequest {
         var request = URLRequest(url: url)
+        request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token = await tokenProvider() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        return try await send(request)
+        return request
     }
 
     private func send<Value: Decodable>(_ request: URLRequest) async throws -> APIEnvelope<Value> {

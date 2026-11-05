@@ -6,6 +6,8 @@ struct SportHopApp: App {
     @State private var gate: ProtectedActionGate
     @State private var network = NetworkMonitor()
     @State private var configStore = ConfigStore(service: AppEnvironment.current.makeConfigService())
+    @State private var analytics = Analytics(sink: AppEnvironment.current.makeAnalyticsSink())
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
     init() {
@@ -21,8 +23,17 @@ struct SportHopApp: App {
                 .environment(gate)
                 .environment(network)
                 .environment(configStore)
+                .environment(analytics)
                 .environment(\.locale, language.locale())
-                .task { await configStore.load() }
+                .task {
+                    analytics.track(.appOpened)
+                    await configStore.load()
+                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                Task { await analytics.flush() }
+            }
         }
     }
 }

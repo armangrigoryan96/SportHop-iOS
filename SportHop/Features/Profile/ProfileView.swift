@@ -5,25 +5,29 @@ struct ProfileView: View {
     @Environment(ProtectedActionGate.self) private var gate
 
     var body: some View {
-        VStack(spacing: Theme.Spacing.medium) {
-            if session.isSignedIn {
-                Text("Your profile")
-                Button("Sign out") { session.signOut() }
-                    .buttonStyle(.secondary)
-            } else {
-                Text("Sign in to create your profile")
-                Button("Sign in") { gate.perform(.signIn) {} }
-                    .buttonStyle(.primary)
+        CenteredScrollView {
+            VStack(spacing: Theme.Spacing.medium) {
+                if session.isSignedIn {
+                    Text("Your profile")
+                    Button("Sign out") { session.signOut() }
+                        .buttonStyle(.secondary)
+                } else {
+                    Text("Sign in to create your profile")
+                    Button("Sign in") { gate.perform(.signIn) {} }
+                        .buttonStyle(.primary)
+                }
+
+                LanguagePicker()
+
+                #if DEBUG
+                NavigationLink("Design system") { DesignSystemCatalogView() }
+                #endif
             }
-
-            LanguagePicker()
-
-            #if DEBUG
-            NavigationLink("Design system") { DesignSystemCatalogView() }
-            #endif
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Theme.Spacing.medium)
         }
         .foregroundStyle(Theme.Colors.textPrimary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.background)
         .navigationTitle("Profile")
     }

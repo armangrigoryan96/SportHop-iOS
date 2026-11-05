@@ -1,0 +1,18 @@
+{
+  "events": [
+    {
+      "event_name": "app_opened",
+      "app_version": "0.1.0",
+      "platform": "ios",
+      "timestamp": "2026-11-05T09:41:00Z"
+    },
+    {
+      "event_name": "create_event_opened",
+      "city_id": "tbilisi",
+      "sport_id": "tennis",
+      "app_version": "0.1.0",
+      "platform": "ios",
+      "timestamp": "2026-11-05T09:42:10Z"
+    }
+  ]
+}
