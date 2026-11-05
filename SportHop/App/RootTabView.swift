@@ -7,15 +7,18 @@ enum AppTab: Hashable, CaseIterable {
 /// Each tab owns its own NavigationStack so its local navigation
 /// state is preserved when the user switches tabs.
 struct RootTabView: View {
+    @Environment(ProtectedActionGate.self) private var gate
+    @Environment(NetworkMonitor.self) private var network
     @State private var selection: AppTab = .discover
 
     var body: some View {
+        @Bindable var gate = gate
         TabView(selection: $selection) {
             NavigationStack { DiscoverView() }
                 .tabItem { Label("Discover", systemImage: "magnifyingglass") }
                 .tag(AppTab.discover)
 
-            NavigationStack { MyEventsView() }
+            NavigationStack { MyEventsView(onDiscover: { selection = .discover }) }
                 .tabItem { Label("My events", systemImage: "calendar") }
                 .tag(AppTab.myEvents)
 
@@ -27,9 +30,26 @@ struct RootTabView: View {
                 .tabItem { Label("Profile", systemImage: "person") }
                 .tag(AppTab.profile)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !network.isOnline {
+                OfflineBanner()
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.default, value: network.isOnline)
+        .sheet(isPresented: $gate.isSignInPresented) {
+            SignInView()
+        }
     }
 }
 
+#if DEBUG
 #Preview {
+    let session = AuthSession()
     RootTabView()
+        .environment(session)
+        .environment(ProtectedActionGate(session: session))
+        .environment(NetworkMonitor(isOnline: false))
+        .environment(ConfigStore(service: MockConfigService()))
 }
+#endif

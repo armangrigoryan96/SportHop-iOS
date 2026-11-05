@@ -1,0 +1,52 @@
+{
+  "data": {
+    "cities": [
+      {
+        "id": "tbilisi",
+        "names": { "en": "Tbilisi", "ru": "Тбилиси" },
+        "country_code": "GE",
+        "timezone": "Asia/Tbilisi",
+        "currency": "GEL",
+        "location": { "lat": 41.7151, "lng": 44.8271 },
+        "browsing_enabled": true,
+        "publishing_enabled": true
+      },
+      {
+        "id": "yerevan",
+        "names": { "en": "Yerevan", "ru": "Ереван" },
+        "country_code": "AM",
+        "timezone": "Asia/Yerevan",
+        "currency": "AMD",
+        "location": { "lat": 40.1792, "lng": 44.4991 },
+        "browsing_enabled": true,
+        "publishing_enabled": true
+      },
+      {
+        "id": "moscow",
+        "names": { "en": "Moscow", "ru": "Москва" },
+        "country_code": "RU",
+        "timezone": "Europe/Moscow",
+        "currency": "RUB",
+        "location": { "lat": 55.7558, "lng": 37.6173 },
+        "browsing_enabled": false,
+        "publishing_enabled": false
+      }
+    ],
+    "sports": [
+      { "id": "football", "names": { "en": "Football", "ru": "Футбол" } },
+      { "id": "tennis", "names": { "en": "Tennis", "ru": "Теннис" } },
+      { "id": "basketball", "names": { "en": "Basketball", "ru": "Баскетбол" } },
+      { "id": "volleyball", "names": { "en": "Volleyball", "ru": "Волейбол" } },
+      { "id": "badminton", "names": { "en": "Badminton", "ru": "Бадминтон" } },
+      { "id": "padel", "names": { "en": "Padel", "ru": "Падел" } },
+      { "id": "running", "names": { "en": "Running", "ru": "Бег" } },
+      { "id": "table_tennis", "names": { "en": "Table tennis", "ru": "Настольный теннис" } }
+    ],
+    "supported_ui_languages": ["en", "ru"],
+    "feature_flags": {
+      "event_creation": true,
+      "waitlist": true,
+      "external_group_links": true
+    }
+  }
+}

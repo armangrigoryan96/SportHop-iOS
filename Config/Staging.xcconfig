@@ -1,0 +1,5 @@
+// Staging backend. Set once the staging Supabase project exists, e.g.
+// API_BASE_URL = https:/$()/<project-ref>.supabase.co/functions/v1/api
+// ("$()" keeps "//" from being parsed as a comment.)
+APP_ENVIRONMENT = staging
+API_BASE_URL =

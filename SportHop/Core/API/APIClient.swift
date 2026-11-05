@@ -1,0 +1,67 @@
+import Foundation
+
+/// Success body shared by all routes: `{data, next_cursor?}`.
+struct APIEnvelope<Value: Decodable>: Decodable {
+    let data: Value
+    let nextCursor: String?
+
+    enum CodingKeys: String, CodingKey {
+        case data
+        case nextCursor = "next_cursor"
+    }
+}
+
+/// Thin HTTP client for the `api` Edge Function. Business rules stay on the server;
+/// this only sends requests, attaches the session and maps errors.
+struct APIClient: Sendable {
+    typealias TokenProvider = @Sendable () async -> String?
+
+    let baseURL: URL
+    var session: URLSession = .shared
+    /// Returns the current session token; nil for guest requests.
+    var tokenProvider: TokenProvider = { nil }
+
+    static let decoder: JSONDecoder = {
+        // Snake_case keys are mapped with explicit CodingKeys: convertFromSnakeCase would
+        // also rewrite dictionary keys such as feature flag names and field_errors.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    func get<Value: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> APIEnvelope<Value> {
+        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)
+        if !query.isEmpty { components?.queryItems = query }
+        guard let url = components?.url else { throw APIError.invalidResponse }
+
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token = await tokenProvider() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        return try await send(request)
+    }
+
+    private func send<Value: Decodable>(_ request: URLRequest) async throws -> APIEnvelope<Value> {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw APIError.temporarilyUnavailable
+        }
+
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+
+        guard (200..<300).contains(http.statusCode) else {
+            let body = try? Self.decoder.decode(APIErrorBody.self, from: data)
+            throw APIError.from(status: http.statusCode, body: body)
+        }
+
+        do {
+            return try Self.decoder.decode(APIEnvelope<Value>.self, from: data)
+        } catch {
+            throw APIError.invalidResponse
+        }
+    }
+}

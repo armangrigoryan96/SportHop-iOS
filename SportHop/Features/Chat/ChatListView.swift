@@ -2,8 +2,15 @@ import SwiftUI
 
 struct ChatListView: View {
     var body: some View {
-        Text("Event chat opens after approval")
-            .navigationTitle("Chat")
+        // Event conversations arrive in SC-08.
+        EmptyStateView(
+            systemImage: "bubble.left.and.bubble.right",
+            title: "No chats yet",
+            message: "Event chat opens after the host accepts your request."
+        )
+        .frame(maxHeight: .infinity)
+        .background(Theme.Colors.background)
+        .navigationTitle("Chat")
     }
 }
 

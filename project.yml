@@ -19,6 +19,7 @@ settings:
 
 configs:
   Debug: debug
+  Staging: release
   Release: release
 
 targets:
@@ -27,6 +28,10 @@ targets:
     platform: iOS
     sources:
       - path: SportHop
+    configFiles:
+      Debug: Config/Dev.xcconfig
+      Staging: Config/Staging.xcconfig
+      Release: Config/Prod.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sporthop.app
@@ -51,6 +56,8 @@ targets:
     platform: iOS
     sources:
       - path: SportHopTests
+      - path: docs/api
+        buildPhase: resources
     dependencies:
       - target: SportHop
     settings:
@@ -67,3 +74,12 @@ schemes:
       targets:
         - SportHopTests
       gatherCoverageData: true
+
+  SportHop-Staging:
+    build:
+      targets:
+        SportHop: all
+    run:
+      config: Staging
+    archive:
+      config: Staging

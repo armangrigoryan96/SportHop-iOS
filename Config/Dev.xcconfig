@@ -1,0 +1,4 @@
+// Local development. Empty API_BASE_URL → the app uses built-in mock data (Debug builds only).
+// Public values only: never put service-role keys or other secrets in xcconfig files.
+APP_ENVIRONMENT = dev
+API_BASE_URL =
