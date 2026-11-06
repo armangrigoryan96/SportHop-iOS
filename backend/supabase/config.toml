@@ -81,3 +81,6 @@ secret = "env(SUPABASE_AUTH_APPLE_SECRET)"
 
 [functions.api]
 verify_jwt = false
+
+[functions.worker]
+verify_jwt = false

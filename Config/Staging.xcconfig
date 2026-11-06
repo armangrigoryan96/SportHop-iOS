@@ -1,13 +1,11 @@
-// Staging backend. Set once the staging Supabase project exists, e.g.
-// API_BASE_URL = https:/$()/<project-ref>.supabase.co/functions/v1/api
-// ("$()" keeps "//" from being parsed as a comment.)
+// Staging backend. ("$()" keeps "//" from being parsed as a comment.)
 APP_ENVIRONMENT = staging
-API_BASE_URL =
+API_BASE_URL = https:/$()/wuhkvrhtgfuoqcsuehmh.supabase.co/functions/v1/api
 
 // Supabase project (public values only; the anon key is meant to ship in apps).
 // Example: SUPABASE_URL = https:/$()/<project-ref>.supabase.co
-SUPABASE_URL =
-SUPABASE_ANON_KEY =
+SUPABASE_URL = https:/$()/wuhkvrhtgfuoqcsuehmh.supabase.co
+SUPABASE_ANON_KEY = sb_publishable_gVN61iqbTZFyd1wjNUGyTg_gfqVwiA9
 // Google OAuth iOS client. Reversed ID = URL scheme, e.g. com.googleusercontent.apps.123-abc
 GOOGLE_IOS_CLIENT_ID = 67984882776-2mqu294jf14u4nlup9henkcm0jjias00.apps.googleusercontent.com
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.67984882776-2mqu294jf14u4nlup9henkcm0jjias00

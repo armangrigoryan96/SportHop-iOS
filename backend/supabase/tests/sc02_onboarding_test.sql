@@ -27,10 +27,11 @@ grant execute on all functions in schema pg_temp to anon, authenticated;
 
 create temp table t (name text primary key, id uuid);
 grant select on t to anon, authenticated;
-insert into auth.users (email, raw_user_meta_data) values
+insert into auth.users (id, email, raw_user_meta_data)
+select gen_random_uuid(), email, meta::jsonb from (values
   ('relay@privaterelay.appleid.com', '{"full_name": "Ana Example"}'),
   ('minor@example.com', '{}'),
-  ('other@example.com', '{}');
+  ('other@example.com', '{}')) v(email, meta);
 insert into t select 'adult', id from auth.users where email = 'relay@privaterelay.appleid.com';
 insert into t select 'minor', id from auth.users where email = 'minor@example.com';
 insert into t select 'other', id from auth.users where email = 'other@example.com';

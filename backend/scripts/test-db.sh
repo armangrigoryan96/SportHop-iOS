@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Applies all migrations to a throwaway local PostgreSQL (with a minimal Supabase stub)
-# and runs the SQL tests. Needs only Homebrew PostgreSQL — no Docker, no cloud project.
+# and runs the SQL tests. Needs Homebrew postgresql@17 (same major version as the cloud project)
+# and postgis — no Docker, no cloud project.
 set -euo pipefail
 export LC_ALL=C LANG=C  # PostgreSQL refuses to start without a valid locale
+export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 supabase_dir="$root/supabase"

@@ -1,0 +1,109 @@
+# Backend runbook: migrations, rollback, backup and restore
+
+Needs Homebrew `postgresql@17` and `postgis`, and the Supabase CLI. Rehearse on Staging first.
+Passwords live in the repo-root `.env` and are never committed.
+
+`supabase link` from `backend/` points at the Dev project. To work on another project without
+changing that link, copy `backend/supabase` to a temp folder and add `--workdir <folder>` to each
+CLI command.
+
+Connection for `psql`/`pg_dump` (session pooler; the direct host is IPv6-only on the Free plan):
+
+```
+export PGPASSWORD=<database password> PGSSLMODE=require
+psql -h aws-1-eu-central-1.pooler.supabase.com -p 5432 -U postgres.<project-ref> -d postgres
+```
+
+## Apply migrations
+
+```
+supabase db push --remote
+supabase migration list --remote
+```
+
+Then run the permission tests against that database. They roll back and leave nothing behind:
+
+```
+psql ... -v ON_ERROR_STOP=1 -f backend/supabase/tests/sc01_access_test.sql
+psql ... -v ON_ERROR_STOP=1 -f backend/supabase/tests/sc02_onboarding_test.sql
+```
+
+## Deploy the API and auth settings
+
+```
+supabase functions deploy api --use-api --no-verify-jwt
+```
+
+Until custom SMTP exists, plain `supabase config push` fails on the email templates. Push from a
+temp copy of `backend/supabase` with the `[api]`, `[db]`, `[db.seed]`, `[storage]`,
+`[auth.rate_limit]` and `[auth.email.template.*]` sections removed, with the
+`SUPABASE_AUTH_GOOGLE_*` variables from `.env` exported. Check `supabase config diff` first: it
+must list only `auth.*`, and Google's client IDs must include both the Web and iOS IDs.
+
+## Deploy and schedule the outbox worker
+
+Generate a secret once per project and keep it in `.env`. Without it the worker answers 503.
+
+```
+supabase secrets set WORKER_SECRET=<secret>
+supabase functions deploy worker --use-api --no-verify-jwt
+```
+
+Schedule it every minute from the SQL editor. The secret stays in Vault, not in the job text:
+
+```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/worker', 'worker_url');
+select vault.create_secret('<secret>', 'worker_secret');
+select cron.schedule('outbox-worker', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'worker_url'),
+    headers := jsonb_build_object('x-worker-secret',
+      (select decrypted_secret from vault.decrypted_secrets where name = 'worker_secret')))
+$$);
+```
+
+Stop it with `select cron.unschedule('outbox-worker');`. To check the backlog:
+`select state, count(*), min(due_at) from public.outbox group by state;`. Rows in `failed` need a
+person: fix the cause, then set them back to `pending`.
+
+## Roll back
+
+Each reversible migration has a script in `backend/supabase/rollback/`. Run them newest first, then
+update the history. Without `--remote`, `repair` tries a local database and changes nothing.
+
+```
+psql ... -v ON_ERROR_STOP=1 -f backend/supabase/rollback/<version>_<name>.down.sql
+supabase migration repair --remote --status reverted <version>
+```
+
+Rolling back a migration deletes the data in its tables. On production take a backup first and
+prefer a forward fix.
+
+## Back up and restore
+
+The Free plan has no automatic backups, so production needs a paid plan or scheduled dumps.
+
+```
+pg_dump -h <pooler> -p 5432 -U postgres.<ref> -d postgres \
+  -n public -n auth -n supabase_migrations \
+  --no-owner --no-subscriptions --no-publications -f backup.sql
+```
+
+`pg_dump -n` doesn't include PostGIS, so create it in the target first. Restore into a separate
+database, never over a live one:
+
+```
+psql ... -d postgres -c "create database restore_drill;"
+psql ... -d restore_drill -c "create schema extensions; create extension postgis schema extensions;"
+psql -X -h <pooler> -p 5432 -U postgres.<ref> -d restore_drill -f backup.sql
+```
+
+Two kinds of error are expected: `schema "public" already exists` and 18 lines of
+`permission denied to change default privileges`. Any other error means the restore failed.
+
+Verify row counts against the source, RLS on every public table, no table privileges for `anon`,
+the list of functions `anon` can call, and the `on_auth_user_created` trigger.
+Drop the database afterwards with `drop database restore_drill with (force);`, and delete the dump
+because it contains personal data.

@@ -1,12 +1,15 @@
 # SportHop backend (Supabase)
 
-Everything is local for now: no cloud project is linked and nothing is deployed.
+Linked to one cloud project (Dev level). The status of each deploy is kept outside the repo.
+Don't run plain `supabase config push`: without custom SMTP the email templates fail the whole push.
 
 ```
 supabase/
   config.toml                 Supabase CLI config (auth providers, OTP, manual linking)
   migrations/                 schema, RLS (deny by default), API functions
   functions/api/              Edge Function `api` → /functions/v1/api/v1/...
+  functions/worker/           Edge Function `worker`: delivers outbox rows on a schedule
+  rollback/                   down scripts (see RUNBOOK.md)
   templates/email-code.html   6-digit email code (EN/RU)
   tests/                      SQL tests (+ local Supabase stub)
 scripts/test-db.sh            runs migrations + SQL tests on a throwaway local PostgreSQL
@@ -15,8 +18,8 @@ scripts/test-db.sh            runs migrations + SQL tests on a throwaway local P
 ## Tests (no Docker, no cloud)
 
 ```
-backend/scripts/test-db.sh                       # needs Homebrew postgresql@16
-node --test backend/supabase/functions/api/      # Node 23+ runs the TypeScript directly
+backend/scripts/test-db.sh                       # needs Homebrew postgresql@17 and postgis
+node --test backend/supabase/functions/          # Node 23+ runs the TypeScript directly
 ```
 
 ## Routes (SC-01/SC-02)
@@ -32,6 +35,14 @@ node --test backend/supabase/functions/api/      # Node 23+ runs the TypeScript 
 
 Business rules live in the SQL functions, so they hold even if PostgREST RPC is called directly.
 Contract examples for the apps: `docs/api/`.
+
+## Shared entities (SC-01)
+
+All tables from the shared data contract exist with RLS on and no client privileges. Later tickets
+add commands. Reads go through `api_event_summary` (guest-safe), `api_event_private`,
+`api_event_roster`, `api_event_messages` and `api_mod_read_report`; they have no routes yet.
+Moderators have no general access to private event data; case reads are audited.
+Staff roles can only be granted by an operator in the database.
 
 ## Rules worth knowing
 
