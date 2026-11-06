@@ -39,3 +39,27 @@ Example body: [`v1-analytics-events.example.json`](v1-analytics-events.example.j
 
 HTTP status → app error: 400 validation · 401 session · 403 permission · 404 unavailable ·
 409 conflict (stale/full) · 429 rate limit · 503 transient.
+
+## `GET /v1/me` — signed in (SC-02)
+
+Example: [`v1-me.example.json`](v1-me.example.json) — real output of the backend's `api_me()`.
+
+- `onboarding.next_step` — where the app resumes: `age_gate`, `consent_update`, `profile`,
+  `photos`, `about`, `done`, `blocked` (under 18).
+- `participation.ready` — may join/host (active account + approved photo); `missing` explains why not.
+- Never contains DOB, email, provider name or device tokens.
+
+## `PATCH /v1/me/onboarding` — signed in (SC-02)
+
+Age gate (one request): `date_of_birth` (`yyyy-MM-dd`), `confirm_adult: true`,
+`accepted_terms_version`, `accepted_privacy_version`, `acknowledged_guidelines_version`
+(current versions from `/v1/config` → `legal_documents`). Then profile fields: `display_name`,
+`home_city_id`, `sports`, `languages`, optional `about`, `countries_played`,
+`show_countries_played`, `skip_steps` (`photos`, `about`, `countries_played`).
+Returns the updated `/v1/me`. Errors: 400 `field_errors`, 403 `AGE_REQUIREMENT_NOT_MET`,
+409 `AGE_GATE_REQUIRED` / `AGE_ALREADY_VERIFIED`.
+
+## Other SC-02 routes
+
+`DELETE /v1/me/devices/:installation_id` (sign-out), `POST /v1/me/identities/link-check`
+(403 `REAUTHENTICATION_REQUIRED` if the sign-in is older than 10 minutes). See backend/README.md.

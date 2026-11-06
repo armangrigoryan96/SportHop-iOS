@@ -115,12 +115,82 @@
         }
       }
     },
+    "A moderator checks new photos before you can join or host events. We'll let you know when it's approved.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Модератор проверяет новые фото, прежде чем вы сможете присоединяться к событиям или проводить их. Мы сообщим, когда фото одобрят."
+          }
+        }
+      }
+    },
     "About me": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "О себе"
+          }
+        }
+      }
+    },
+    "About you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О себе"
+          }
+        }
+      }
+    },
+    "Add a photo to join or host": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте фото, чтобы участвовать и проводить события"
+          }
+        }
+      }
+    },
+    "Add an approved photo to join or host events": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы участвовать в событиях или проводить их, нужно одобренное фото"
+          }
+        }
+      }
+    },
+    "Add photos": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте фото"
+          }
+        }
+      }
+    },
+    "Add up to three photos. You need one approved photo to join or host events. A moderator checks new photos before others can see them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Можно добавить до трёх фото. Чтобы участвовать в событиях или проводить их, нужно одно одобренное фото. Модератор проверяет новые фото, прежде чем их увидят другие."
+          }
+        }
+      }
+    },
+    "Added by you. This isn't verified and isn't your nationality.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Указано вами. Это не проверяется и не означает гражданство."
           }
         }
       }
@@ -135,12 +205,52 @@
         }
       }
     },
+    "Apple": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple"
+          }
+        }
+      }
+    },
+    "Approved": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одобрено"
+          }
+        }
+      }
+    },
     "Basketball": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Баскетбол"
+          }
+        }
+      }
+    },
+    "Be respectful and welcoming to every level": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уважайте других и принимайте игроков любого уровня"
+          }
+        }
+      }
+    },
+    "Before you start": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед началом"
           }
         }
       }
@@ -185,12 +295,62 @@
         }
       }
     },
+    "Check this field.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте это поле."
+          }
+        }
+      }
+    },
     "Check your connection and try again.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Проверьте подключение и попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть"
+          }
+        }
+      }
+    },
+    "Code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код"
+          }
+        }
+      }
+    },
+    "Community guidelines": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила сообщества"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить"
           }
         }
       }
@@ -205,12 +365,72 @@
         }
       }
     },
+    "Continue with Apple": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить с Apple"
+          }
+        }
+      }
+    },
+    "Continue with Google": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить с Google"
+          }
+        }
+      }
+    },
+    "Continue with email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить с email"
+          }
+        }
+      }
+    },
+    "Couldn't load the terms. Check your connection and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить условия. Проверьте подключение и попробуйте снова."
+          }
+        }
+      }
+    },
+    "Countries I've played in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страны, где я играл(а)"
+          }
+        }
+      }
+    },
     "Create event": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Создать событие"
+          }
+        }
+      }
+    },
+    "Date of birth": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дата рождения"
           }
         }
       }
@@ -245,6 +465,56 @@
         }
       }
     },
+    "Email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email"
+          }
+        }
+      }
+    },
+    "Email code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код по email"
+          }
+        }
+      }
+    },
+    "Email sign-in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход по email"
+          }
+        }
+      }
+    },
+    "Enter a valid email address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите корректный email."
+          }
+        }
+      }
+    },
+    "Enter the 6-digit code we sent to %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите 6-значный код, который мы отправили на %@."
+          }
+        }
+      }
+    },
     "Event chat opens after the host accepts your request.": {
       "localizations": {
         "ru": {
@@ -275,12 +545,32 @@
         }
       }
     },
+    "Finish setting up your profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершите настройку профиля"
+          }
+        }
+      }
+    },
     "Football": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Футбол"
+          }
+        }
+      }
+    },
+    "For your security, sign out and sign in again, then link it within 10 minutes.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В целях безопасности выйдите и войдите снова, затем привяжите способ входа в течение 10 минут."
           }
         }
       }
@@ -295,6 +585,66 @@
         }
       }
     },
+    "Google": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google"
+          }
+        }
+      }
+    },
+    "Home city": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Домашний город"
+          }
+        }
+      }
+    },
+    "I agree to the Terms of Service and Privacy Policy": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Я принимаю Условия использования и Политику конфиденциальности"
+          }
+        }
+      }
+    },
+    "I confirm I am 18 or older": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждаю, что мне 18 лет или больше"
+          }
+        }
+      }
+    },
+    "I've read the community guidelines": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Я прочитал(а) правила сообщества"
+          }
+        }
+      }
+    },
+    "In review": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На проверке"
+          }
+        }
+      }
+    },
     "Language": {
       "localizations": {
         "ru": {
@@ -305,12 +655,42 @@
         }
       }
     },
+    "Languages you speak": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Языки, на которых вы говорите"
+          }
+        }
+      }
+    },
+    "Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Привязать"
+          }
+        }
+      }
+    },
     "Loading": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Загрузка"
+          }
+        }
+      }
+    },
+    "Meet at public venues": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Встречайтесь в общественных местах"
           }
         }
       }
@@ -365,12 +745,92 @@
         }
       }
     },
+    "No harassment, hate or unwanted contact": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Никаких оскорблений, ненависти и навязчивых контактов"
+          }
+        }
+      }
+    },
+    "Not approved": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не одобрено"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ОК"
+          }
+        }
+      }
+    },
+    "Only method": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Единственный способ"
+          }
+        }
+      }
+    },
     "Paid": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Платно"
+          }
+        }
+      }
+    },
+    "Photo upload is coming in the next update.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка фото появится в следующем обновлении."
+          }
+        }
+      }
+    },
+    "Please review and accept them to keep using SportHop.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ознакомьтесь с ними и примите, чтобы продолжить пользоваться SportHop."
+          }
+        }
+      }
+    },
+    "Privacy Policy": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Политика конфиденциальности"
+          }
+        }
+      }
+    },
+    "Private. Other members never see your date of birth.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыто. Другие участники никогда не видят вашу дату рождения."
           }
         }
       }
@@ -385,6 +845,36 @@
         }
       }
     },
+    "Read the full guidelines": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать правила полностью"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Report anything that feels unsafe": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщайте обо всём, что кажется небезопасным"
+          }
+        }
+      }
+    },
     "Request to join": {
       "localizations": {
         "ru": {
@@ -395,12 +885,62 @@
         }
       }
     },
+    "Resend code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить код ещё раз"
+          }
+        }
+      }
+    },
+    "Resend code in %lld s": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторная отправка через %lld с"
+          }
+        }
+      }
+    },
+    "Send code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить код"
+          }
+        }
+      }
+    },
     "Share": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Поделиться"
+          }
+        }
+      }
+    },
+    "Show on my profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать в профиле"
+          }
+        }
+      }
+    },
+    "Show up, or cancel early if you can't": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приходите или заранее отменяйте участие"
           }
         }
       }
@@ -445,12 +985,82 @@
         }
       }
     },
+    "Sign-in methods": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Способы входа"
+          }
+        }
+      }
+    },
+    "Sign-in needs your permission to continue. Try again or choose another method.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для входа нужно ваше разрешение. Попробуйте снова или выберите другой способ."
+          }
+        }
+      }
+    },
+    "Skip for now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустить"
+          }
+        }
+      }
+    },
     "Something went wrong": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Что-то пошло не так"
+          }
+        }
+      }
+    },
+    "Something went wrong. Please try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что-то пошло не так. Попробуйте снова."
+          }
+        }
+      }
+    },
+    "SportHop is for adults": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SportHop только для взрослых"
+          }
+        }
+      }
+    },
+    "Sports you play": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виды спорта"
+          }
+        }
+      }
+    },
+    "Step %lld of 3": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаг %lld из 3"
           }
         }
       }
@@ -465,12 +1075,42 @@
         }
       }
     },
+    "Tell players about you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расскажите о себе"
+          }
+        }
+      }
+    },
     "Tennis": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Теннис"
+          }
+        }
+      }
+    },
+    "Terms of Service": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия использования"
+          }
+        }
+      }
+    },
+    "That code isn't right. Check the email and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный код. Проверьте письмо и попробуйте снова."
           }
         }
       }
@@ -485,12 +1125,122 @@
         }
       }
     },
+    "The document has been updated. Please review it again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документ обновился. Ознакомьтесь с ним ещё раз."
+          }
+        }
+      }
+    },
+    "The terms have just been updated. Please review them again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия только что обновились. Ознакомьтесь с ними ещё раз."
+          }
+        }
+      }
+    },
+    "This account is already used by another SportHop profile.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот аккаунт уже используется в другом профиле SportHop."
+          }
+        }
+      }
+    },
+    "This code has expired. Request a new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Срок действия кода истёк. Запросите новый."
+          }
+        }
+      }
+    },
+    "This field is required.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это обязательное поле."
+          }
+        }
+      }
+    },
+    "This is too long.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком длинно."
+          }
+        }
+      }
+    },
+    "This is too short.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком коротко."
+          }
+        }
+      }
+    },
+    "This sign-in method isn't available right now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот способ входа сейчас недоступен."
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Название"
+          }
+        }
+      }
+    },
+    "To keep games safe, joining and hosting need one approved profile photo. You can add it in your profile.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для безопасности игр участвовать и проводить события можно только с одобренным фото профиля. Добавьте его в профиле."
+          }
+        }
+      }
+    },
+    "To link a method, sign in with it here. We never merge accounts just because the email matches.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы привязать способ входа, войдите с ним здесь. Мы никогда не объединяем аккаунты только из-за совпадения email."
+          }
+        }
+      }
+    },
+    "Too many attempts. Wait a minute and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком много попыток. Подождите минуту и попробуйте снова."
           }
         }
       }
@@ -587,6 +1337,16 @@
         }
       }
     },
+    "Use a different email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать другой email"
+          }
+        }
+      }
+    },
     "View event": {
       "localizations": {
         "ru": {
@@ -607,12 +1367,62 @@
         }
       }
     },
+    "We'll email you a code. No password needed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мы отправим код на email. Пароль не нужен."
+          }
+        }
+      }
+    },
+    "We've updated our terms": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мы обновили условия"
+          }
+        }
+      }
+    },
     "Withdraw request": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Отозвать заявку"
+          }
+        }
+      }
+    },
+    "You can't remove your only way to sign in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нельзя удалить единственный способ входа."
+          }
+        }
+      }
+    },
+    "You need to be 18 or older to create a SportHop profile. You can still browse events as a guest.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы создать профиль в SportHop, вам должно быть 18 лет или больше. Смотреть события можно и как гость."
+          }
+        }
+      }
+    },
+    "You're offline. Connect to the internet and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подключения к интернету. Подключитесь и попробуйте снова."
           }
         }
       }
@@ -627,12 +1437,52 @@
         }
       }
     },
+    "You've selected too many.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрано слишком много."
+          }
+        }
+      }
+    },
+    "Your account is suspended. Contact support for help.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш аккаунт заблокирован. Обратитесь в поддержку."
+          }
+        }
+      }
+    },
+    "Your photo is being reviewed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваше фото на проверке"
+          }
+        }
+      }
+    },
     "Your profile": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Ваш профиль"
+          }
+        }
+      }
+    },
+    "Your session has expired. Sign in again to continue.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс истёк. Войдите снова, чтобы продолжить."
           }
         }
       }

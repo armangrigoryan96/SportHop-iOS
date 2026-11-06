@@ -24,7 +24,7 @@ struct UnconfiguredConfigService: ConfigService {
 extension AppEnvironment {
     /// Live backend when a base URL is set; built-in mock data in Debug builds without one.
     func makeConfigService(tokenProvider: @escaping APIClient.TokenProvider = { nil }) -> ConfigService {
-        if let apiBaseURL {
+        if let apiBaseURL = effectiveAPIBaseURL {
             return LiveConfigService(client: APIClient(baseURL: apiBaseURL, tokenProvider: tokenProvider))
         }
         #if DEBUG
@@ -71,7 +71,12 @@ struct MockConfigService: ConfigService {
           {"id": "table_tennis", "names": {"en": "Table tennis", "ru": "Настольный теннис"}}
         ],
         "supported_ui_languages": ["en", "ru"],
-        "feature_flags": {"event_creation": true, "waitlist": true, "external_group_links": true}
+        "feature_flags": {"event_creation": true, "waitlist": true, "external_group_links": true},
+        "legal_documents": {
+          "terms": {"version": "2026-11-05", "url": "https://sporthop.app/terms"},
+          "privacy": {"version": "2026-11-05", "url": "https://sporthop.app/privacy"},
+          "guidelines": {"version": "2026-11-05", "url": "https://sporthop.app/community-guidelines"}
+        }
       }
     }
     """

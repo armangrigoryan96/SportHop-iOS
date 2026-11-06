@@ -17,6 +17,14 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
 
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    exactVersion: 2.55.4
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 9.2.0
+
 configs:
   Debug: debug
   Staging: release
@@ -28,6 +36,11 @@ targets:
     platform: iOS
     sources:
       - path: SportHop
+    dependencies:
+      - package: Supabase
+        product: Auth
+      - package: GoogleSignIn
+        product: GoogleSignIn
     configFiles:
       Debug: Config/Dev.xcconfig
       Staging: Config/Staging.xcconfig

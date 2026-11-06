@@ -43,14 +43,24 @@ struct APIClient: Sendable {
         var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)
         if !query.isEmpty { components?.queryItems = query }
         guard let url = components?.url else { throw APIError.invalidResponse }
-        return try await send(await makeRequest(url: url, method: "GET"))
+        return try await execute(await makeRequest(url: url, method: "GET"))
     }
 
     func post<Body: Encodable, Value: Decodable>(_ path: String, body: Body) async throws -> APIEnvelope<Value> {
-        var request = await makeRequest(url: baseURL.appending(path: path), method: "POST")
+        try await send(path, method: "POST", body: body)
+    }
+
+    /// Command with a JSON body (POST, PATCH).
+    func send<Body: Encodable, Value: Decodable>(_ path: String, method: String, body: Body) async throws -> APIEnvelope<Value> {
+        var request = await makeRequest(url: baseURL.appending(path: path), method: method)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try Self.encoder.encode(body)
-        return try await send(request)
+        return try await execute(request)
+    }
+
+    /// Command without a body (DELETE, bodiless POST).
+    func send<Value: Decodable>(_ path: String, method: String) async throws -> APIEnvelope<Value> {
+        try await execute(await makeRequest(url: baseURL.appending(path: path), method: method))
     }
 
     private func makeRequest(url: URL, method: String) async -> URLRequest {
@@ -63,7 +73,7 @@ struct APIClient: Sendable {
         return request
     }
 
-    private func send<Value: Decodable>(_ request: URLRequest) async throws -> APIEnvelope<Value> {
+    private func execute<Value: Decodable>(_ request: URLRequest) async throws -> APIEnvelope<Value> {
         let data: Data
         let response: URLResponse
         do {

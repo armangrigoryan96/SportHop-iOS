@@ -1,4 +1,18 @@
 // Local development. Empty API_BASE_URL → the app uses built-in mock data (Debug builds only).
 // Public values only: never put service-role keys or other secrets in xcconfig files.
 APP_ENVIRONMENT = dev
-API_BASE_URL =
+API_BASE_URL = https:/$()/xpqagqhhnnnqzsguydzv.supabase.co/functions/v1/api
+
+// Supabase project (public values only; the anon key is meant to ship in apps).
+// Example: SUPABASE_URL = https:/$()/<project-ref>.supabase.co
+SUPABASE_URL = https:/$()/xpqagqhhnnnqzsguydzv.supabase.co
+SUPABASE_ANON_KEY = sb_publishable_s1NcmxNn8XaBFiGNCocuxw_r94keuHV
+// Google OAuth iOS client. Reversed ID = URL scheme, e.g. com.googleusercontent.apps.123-abc
+GOOGLE_IOS_CLIENT_ID = 67984882776-2mqu294jf14u4nlup9henkcm0jjias00.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.67984882776-2mqu294jf14u4nlup9henkcm0jjias00
+// Sign in with Apple needs a paid Apple Developer team; the free Personal Team can't sign it.
+SIGN_IN_WITH_APPLE_ENABLED = NO
+CODE_SIGN_ENTITLEMENTS =
+
+// Optional local overrides (gitignored), e.g. a local Supabase: SUPABASE_URL = http:/$()/127.0.0.1:54321
+#include? "Dev.xcconfig.local"

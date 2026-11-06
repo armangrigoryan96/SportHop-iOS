@@ -7,17 +7,41 @@ struct AppConfig: Decodable, Equatable, Sendable {
     let sports: [Sport]
     let supportedUiLanguages: [String]
     let featureFlags: [String: Bool]
+    /// Current terms, privacy policy and community guidelines (version + URL), keyed by kind.
+    var legalDocuments: [String: LegalDocument] = [:]
 
     /// Cities the user can browse. Disabled cities stay hidden even if the server sends them.
     var browsableCities: [City] { cities.filter(\.browsingEnabled) }
 
     func isEnabled(_ flag: String) -> Bool { featureFlags[flag] ?? false }
 
+    /// Versions the user accepts at the age gate; nil until all three are known.
+    var legalVersions: LegalVersions? {
+        guard let terms = legalDocuments["terms"], let privacy = legalDocuments["privacy"],
+              let guidelines = legalDocuments["guidelines"] else { return nil }
+        return LegalVersions(terms: terms.version, privacy: privacy.version, guidelines: guidelines.version)
+    }
+
     enum CodingKeys: String, CodingKey {
         case cities, sports
         case supportedUiLanguages = "supported_ui_languages"
         case featureFlags = "feature_flags"
+        case legalDocuments = "legal_documents"
     }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        cities = try container.decode([City].self, forKey: .cities)
+        sports = try container.decode([Sport].self, forKey: .sports)
+        supportedUiLanguages = try container.decode([String].self, forKey: .supportedUiLanguages)
+        featureFlags = try container.decode([String: Bool].self, forKey: .featureFlags)
+        legalDocuments = try container.decodeIfPresent([String: LegalDocument].self, forKey: .legalDocuments) ?? [:]
+    }
+}
+
+struct LegalDocument: Decodable, Equatable, Sendable {
+    let version: String
+    let url: URL
 }
 
 struct City: Decodable, Equatable, Identifiable, Sendable {

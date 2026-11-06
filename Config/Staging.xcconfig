@@ -3,3 +3,13 @@
 // ("$()" keeps "//" from being parsed as a comment.)
 APP_ENVIRONMENT = staging
 API_BASE_URL =
+
+// Supabase project (public values only; the anon key is meant to ship in apps).
+// Example: SUPABASE_URL = https:/$()/<project-ref>.supabase.co
+SUPABASE_URL =
+SUPABASE_ANON_KEY =
+// Google OAuth iOS client. Reversed ID = URL scheme, e.g. com.googleusercontent.apps.123-abc
+GOOGLE_IOS_CLIENT_ID = 67984882776-2mqu294jf14u4nlup9henkcm0jjias00.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.67984882776-2mqu294jf14u4nlup9henkcm0jjias00
+SIGN_IN_WITH_APPLE_ENABLED = YES
+CODE_SIGN_ENTITLEMENTS = SportHop/Resources/SportHop.entitlements

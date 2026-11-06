@@ -47,6 +47,11 @@
       "event_creation": true,
       "waitlist": true,
       "external_group_links": true
+    },
+    "legal_documents": {
+      "terms": {"version": "2026-11-05", "url": "https://sporthop.app/terms"},
+      "privacy": {"version": "2026-11-05", "url": "https://sporthop.app/privacy"},
+      "guidelines": {"version": "2026-11-05", "url": "https://sporthop.app/community-guidelines"}
     }
   }
 }

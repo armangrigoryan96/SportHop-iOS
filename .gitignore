@@ -19,4 +19,6 @@ build/
 Config/Secrets*.xcconfig
 .env
 .env.*
+backend/supabase/.temp/
 first_ticket
+second_ticket

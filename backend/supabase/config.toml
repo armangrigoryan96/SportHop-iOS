@@ -1,0 +1,83 @@
+# Supabase CLI project config (used by `supabase start` / `supabase link` + `supabase db push`).
+# Secrets come from env(...) — never commit real values.
+project_id = "sporthop"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 100
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+site_url = "sporthop://auth-callback"
+additional_redirect_urls = ["sporthop://auth-callback", "com.sporthop.app://auth-callback"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+# Linking another provider is allowed only from the app's "link sign-in method" screen,
+# after POST /v1/me/identities/link-check confirms a recent sign-in (backend/README.md).
+enable_manual_linking = true
+
+[auth.rate_limit]
+email_sent = 30
+token_verifications = 30
+sign_in_sign_ups = 30
+
+# Enable with a Turnstile/hCaptcha secret before production (OTP abuse protection).
+[auth.captcha]
+enabled = false
+provider = "turnstile"
+secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 600
+
+# Both templates send a 6-digit code (no magic link): new users get "confirmation",
+# returning users get "magic_link".
+# The hosted free tier rejects template changes without custom SMTP, which fails the whole
+# `supabase config push`. Add [auth.email.smtp] before pushing these.
+[auth.email.template.confirmation]
+subject = "Your SportHop code"
+content_path = "./supabase/templates/email-code.html"
+
+[auth.email.template.magic_link]
+subject = "Your SportHop code"
+content_path = "./supabase/templates/email-code.html"
+
+[auth.external.google]
+enabled = true
+# Web client ID first, then the iOS and Android client IDs (all accepted as ID-token audiences).
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_IDS)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+skip_nonce_check = false
+
+[auth.external.apple]
+# Off until the Apple Developer keys exist.
+enabled = false
+# Services ID (Android browser flow) first, then the iOS bundle ID (native flow).
+client_id = "env(SUPABASE_AUTH_APPLE_CLIENT_IDS)"
+secret = "env(SUPABASE_AUTH_APPLE_SECRET)"
+
+[functions.api]
+verify_jwt = false

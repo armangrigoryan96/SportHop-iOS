@@ -24,6 +24,8 @@ final class SmokeUITests: XCTestCase {
         newEvent: "Новое событие"
     )
 
+    private let pendingActionKey = "pendingProtectedAction"
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -31,6 +33,8 @@ final class SmokeUITests: XCTestCase {
     private func launch(language: String, largestText: Bool) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-appLanguage", language]
+        // Don't reopen a sign-in left pending by a previous test run.
+        app.launchArguments += ["-\(pendingActionKey)", ""]
         if largestText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
@@ -43,6 +47,8 @@ final class SmokeUITests: XCTestCase {
             let button = app.tabBars.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 5), "Tab \(tab) missing")
             button.tap()
+            // A tap during the previous tab's transition is sometimes dropped at XXXL text; retry once.
+            if !app.navigationBars[tab].waitForExistence(timeout: 3) { button.tap() }
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 5), "Screen \(tab) didn't open")
             attachScreenshot(app, name: "\(name) – \(tab)")
         }
@@ -67,6 +73,34 @@ final class SmokeUITests: XCTestCase {
         continueButton.tap()
         XCTAssertTrue(app.navigationBars[english.newEvent].waitForExistence(timeout: 5),
                       "Create event didn't resume after sign-in")
+    }
+
+    func testEmailCodeSignInLeadsToAgeGate() {
+        let app = launch(language: "en", largestText: false)
+
+        app.tabBars.buttons["Profile"].tap()
+        app.buttons["Sign in"].firstMatch.tap()
+        let email = app.buttons["Continue with email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "Sign-in choices")
+        email.tap()
+
+        let emailField = app.textFields["Email"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+        emailField.tap()
+        emailField.typeText("ana@example.com")
+        app.buttons["Send code"].tap()
+
+        let codeField = app.textFields["Code"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 5), "Code step didn't appear")
+        codeField.tap()
+        codeField.typeText("123456")
+        app.buttons["verifyEmailCode"].tap()
+
+        XCTAssertTrue(app.staticTexts["Before you start"].waitForExistence(timeout: 5),
+                      "New account didn't start at the age gate")
+        XCTAssertTrue(app.switches["I confirm I am 18 or older"].exists)
+        attachScreenshot(app, name: "Age gate")
     }
 
     private func attachScreenshot(_ app: XCUIApplication, name: String) {

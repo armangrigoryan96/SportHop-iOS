@@ -1,0 +1,55 @@
+{
+  "data": {
+    "id": "6f1c2a7e-3b9d-4c41-9a55-0d2b8e4f7a10",
+    "photos": [
+      {
+        "id": "b7e0c1d2-5a6f-4e3b-8c9d-1a2b3c4d5e6f",
+        "slot": 1,
+        "review_status": "pending"
+      }
+    ],
+    "profile": {
+      "about": "",
+      "locale": "en",
+      "sports": [
+        "padel",
+        "tennis"
+      ],
+      "pronouns": null,
+      "languages": [
+        "en",
+        "ka"
+      ],
+      "display_name": "Nino",
+      "home_city_id": "tbilisi",
+      "home_country": null,
+      "neighborhood": null,
+      "countries_played": [
+        "AM",
+        "GE"
+      ],
+      "show_countries_played": false
+    },
+    "onboarding": {
+      "state": "complete",
+      "accepted": {
+        "terms": "2026-11-05",
+        "privacy": "2026-11-05",
+        "guidelines": "2026-11-05"
+      },
+      "next_step": "about",
+      "age_verified": true,
+      "skipped_steps": [],
+      "profile_missing": []
+    },
+    "account_state": "active",
+    "participation": {
+      "ready": false,
+      "missing": [
+        "approved_photo"
+      ],
+      "photo_review_pending": true
+    },
+    "suggested_display_name": null
+  }
+}

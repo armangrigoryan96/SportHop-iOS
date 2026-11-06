@@ -10,6 +10,13 @@ struct AppEnvironment: Equatable {
     let name: Name
     /// Base URL of the `api` Edge Function (…/functions/v1/api). Nil when not configured yet.
     let apiBaseURL: URL?
+    /// Supabase project URL and public anon key for Supabase Auth. Nil when not configured.
+    var supabaseURL: URL?
+    var supabaseAnonKey: String?
+    /// Google OAuth iOS client ID. Nil hides "Continue with Google" outside Debug mock mode.
+    var googleClientID: String?
+    /// Requires the Sign in with Apple entitlement (paid Apple Developer team).
+    var isAppleSignInEnabled = false
 
     static let current = AppEnvironment(infoDictionary: Bundle.main.infoDictionary ?? [:])
 
@@ -19,9 +26,24 @@ struct AppEnvironment: Equatable {
     }
 
     init(infoDictionary: [String: Any]) {
-        let rawName = infoDictionary["AppEnvironment"] as? String ?? ""
-        let rawURL = (infoDictionary["APIBaseURL"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-        name = Name(rawValue: rawName) ?? .dev
-        apiBaseURL = rawURL.isEmpty ? nil : URL(string: rawURL)
+        func value(_ key: String) -> String? {
+            let raw = (infoDictionary[key] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            return raw.isEmpty ? nil : raw
+        }
+        name = value("AppEnvironment").flatMap(Name.init(rawValue:)) ?? .dev
+        apiBaseURL = value("APIBaseURL").flatMap(URL.init(string:))
+        supabaseURL = value("SupabaseURL").flatMap(URL.init(string:))
+        supabaseAnonKey = value("SupabaseAnonKey")
+        googleClientID = value("GoogleClientID")
+        isAppleSignInEnabled = value("SignInWithAppleEnabled") == "YES"
+    }
+
+    /// True when sign-in uses the built-in mock instead of a Supabase project (Debug only).
+    var usesMockAuth: Bool {
+        #if DEBUG
+        supabaseURL == nil || supabaseAnonKey == nil
+        #else
+        false
+        #endif
     }
 }

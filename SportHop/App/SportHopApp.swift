@@ -1,3 +1,4 @@
+import GoogleSignIn
 import SwiftUI
 
 @main
@@ -6,14 +7,19 @@ struct SportHopApp: App {
     @State private var gate: ProtectedActionGate
     @State private var network = NetworkMonitor()
     @State private var configStore = ConfigStore(service: AppEnvironment.current.makeConfigService())
-    @State private var analytics = Analytics(sink: AppEnvironment.current.makeAnalyticsSink())
+    @State private var analytics: Analytics
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
     init() {
-        let session = AuthSession()
+        let environment = AppEnvironment.current
+        let session = environment.makeSession()
+        let auth = session.auth
         _session = State(initialValue: session)
-        _gate = State(initialValue: ProtectedActionGate(session: session))
+        _gate = State(initialValue: ProtectedActionGate(session: session, defaults: .standard))
+        _analytics = State(initialValue: Analytics(sink: environment.makeAnalyticsSink(tokenProvider: { await auth.accessToken() })))
+        GoogleSignInFlow.configure(clientID: environment.googleClientID)
+        session.privateData.register("google-sdk", purge: { GoogleSignInFlow.signOut() })
     }
 
     var body: some Scene {
@@ -25,8 +31,17 @@ struct SportHopApp: App {
                 .environment(configStore)
                 .environment(analytics)
                 .environment(\.locale, language.locale())
+                .onOpenURL { url in
+                    _ = GIDSignIn.sharedInstance.handle(url)
+                }
                 .task {
                     analytics.track(.appOpened)
+                    // Reopens sign-in/onboarding interrupted by the app being killed.
+                    gate.restorePending()
+                    await session.restore()
+                    gate.resume()
+                }
+                .task {
                     await configStore.load()
                 }
         }

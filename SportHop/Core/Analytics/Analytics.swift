@@ -93,7 +93,7 @@ final class Analytics {
 
 extension AppEnvironment {
     func makeAnalyticsSink(tokenProvider: @escaping APIClient.TokenProvider = { nil }) -> AnalyticsSink {
-        guard let apiBaseURL else { return LoggingAnalyticsSink() }
+        guard let apiBaseURL = effectiveAPIBaseURL else { return LoggingAnalyticsSink() }
         return LiveAnalyticsSink(client: APIClient(baseURL: apiBaseURL, tokenProvider: tokenProvider))
     }
 }
