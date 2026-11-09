@@ -1,6 +1,7 @@
 // Run: node --test backend/supabase/functions/api/  (Node 23+ runs TypeScript directly)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { jpeg } from "./jpeg_fixture.ts";
 import { type Backend, handle, lastAuthenticatedAt, MAX_BODY_BYTES, type RpcResult } from "./router.ts";
 
 const NOW = new Date("2026-11-05T12:00:00Z");
@@ -8,6 +9,8 @@ const nowSeconds = NOW.getTime() / 1000;
 
 function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSeconds) {
   const calls: { fn: string; args: Record<string, unknown>; token: string | null }[] = [];
+  const files = new Map<string, Uint8Array>();
+  const removed: string[] = [];
   const backend: Backend = {
     async verifyToken(token) {
       return token === "good" ? { userId: "u1", claims: { amr: [{ method: "otp", timestamp: authAt }] } } : null;
@@ -16,8 +19,19 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       calls.push({ fn, args, token });
       return results[fn] ?? { data: { fn } };
     },
+    async serviceRpc(fn, args) {
+      calls.push({ fn, args, token: "service" });
+      return results[fn] ?? { data: { fn } };
+    },
+    photos: {
+      async uploadUrl(key) { return `https://upload/${key}`; },
+      async download(key) { return files.get(key) ?? null; },
+      async upload(key, bytes) { files.set(key, bytes); },
+      async remove(keys) { removed.push(...keys); keys.forEach((k) => files.delete(k)); },
+      async signedUrl(key, seconds) { return `https://signed/${key}?ttl=${seconds}`; },
+    },
   };
-  return { backend, calls };
+  return { backend, calls, files, removed };
 }
 
 function request(method: string, path: string, init: { token?: string; body?: string } = {}) {
@@ -115,4 +129,93 @@ test("unknown routes and transport failures use the error envelope", async () =>
   const { status, body } = await send(failing, request("GET", "/v1/config"));
   assert.equal(status, 503);
   assert.equal(body.error.code, "TEMPORARILY_UNAVAILABLE");
+});
+
+test("profile edit and member profile call the database as the user", async () => {
+  const { backend, calls } = fakeBackend();
+  const id = "0b7c2a52-6f0e-4a59-9d55-2a8f3c1e9b10";
+  assert.equal((await send(backend, request("PATCH", "/v1/me/profile", { token: "good", body: '{"about":"hi"}' }))).status, 200);
+  assert.equal((await send(backend, request("GET", `/v1/profiles/${id}`, { token: "good" }))).status, 200);
+  assert.deepEqual(calls, [
+    { fn: "api_me_update_profile", args: { payload: { about: "hi" } }, token: "good" },
+    { fn: "api_profile", args: { p_profile_id: id }, token: "good" },
+  ]);
+});
+
+test("member profile needs a session and a UUID", async () => {
+  const { backend, calls } = fakeBackend();
+  assert.equal((await send(backend, request("GET", "/v1/profiles/0b7c2a52-6f0e-4a59-9d55-2a8f3c1e9b10"))).status, 401);
+  assert.equal((await send(backend, request("GET", "/v1/profiles/not-a-uuid", { token: "good" }))).status, 404);
+  assert.equal(calls.length, 0);
+});
+
+const UPLOAD = "11111111-1111-4111-8111-111111111111";
+const PHOTO = "22222222-2222-4222-8222-222222222222";
+
+test("upload intent returns a one-time URL and never the storage key", async () => {
+  const { backend, removed } = fakeBackend({
+    api_photo_upload_intent: { data: { upload_id: UPLOAD, slot: 1 }, storage: { upload_key: "u1/a.jpg", remove_keys: ["u1/old.jpg"] } },
+  });
+  const { status, body } = await send(backend, request("POST", "/v1/me/photos/upload-intent", { token: "good", body: '{"slot":1}' }));
+  assert.equal(status, 200);
+  assert.deepEqual(body.data, { upload_id: UPLOAD, slot: 1, upload_url: "https://upload/u1/a.jpg", content_type: "image/jpeg" });
+  assert.equal(JSON.stringify(body).includes("storage"), false);
+  assert.deepEqual(removed, ["u1/old.jpg"]);
+});
+
+test("finalize strips metadata, then commits with the service role", async () => {
+  const { backend, calls, files, removed } = fakeBackend({
+    api_photo_upload_key: { data: { upload_id: UPLOAD }, storage: { key: "u1/a.jpg" } },
+    photo_commit_upload: { data: { photos: [] }, storage: { remove_keys: ["u1/replaced.jpg"] } },
+  });
+  files.set("u1/a.jpg", jpeg({ exif: true }));
+  const { status } = await send(backend, request("POST", `/v1/me/photos/${UPLOAD}/finalize`, { token: "good" }));
+  assert.equal(status, 200);
+  const stored = files.get("u1/a.jpg")!;
+  assert.equal(Buffer.from(stored).includes(Buffer.from("Exif")), false);
+  assert.deepEqual(calls.at(-1), { fn: "photo_commit_upload", args: { p_upload_id: UPLOAD, p_owner_id: "u1" }, token: "service" });
+  assert.deepEqual(removed, ["u1/replaced.jpg"]);
+});
+
+test("finalize rejects a bad file, discards the upload and removes it", async () => {
+  const { backend, calls, files, removed } = fakeBackend({
+    api_photo_upload_key: { data: { upload_id: UPLOAD }, storage: { key: "u1/a.jpg" } },
+  });
+  files.set("u1/a.jpg", new TextEncoder().encode("<svg/>"));
+  const { status, body } = await send(backend, request("POST", `/v1/me/photos/${UPLOAD}/finalize`, { token: "good" }));
+  assert.equal(status, 400);
+  assert.equal(body.error.code, "INVALID_IMAGE");
+  assert.ok(calls.some((c) => c.fn === "photo_discard_upload"));
+  assert.ok(!calls.some((c) => c.fn === "photo_commit_upload"));
+  assert.deepEqual(removed, ["u1/a.jpg"]);
+});
+
+test("finalize without an uploaded file answers 409", async () => {
+  const { backend } = fakeBackend({ api_photo_upload_key: { data: {}, storage: { key: "u1/none.jpg" } } });
+  const { status, body } = await send(backend, request("POST", `/v1/me/photos/${UPLOAD}/finalize`, { token: "good" }));
+  assert.equal(status, 409);
+  assert.equal(body.error.code, "UPLOAD_MISSING");
+});
+
+test("photo view gives a signed URL valid for five minutes", async () => {
+  const { backend } = fakeBackend({ api_photo_access: { data: { id: PHOTO }, storage: { key: "u2/p.jpg" } } });
+  const { status, body } = await send(backend, request("GET", `/v1/photos/${PHOTO}`, { token: "good" }));
+  assert.equal(status, 200);
+  assert.equal(body.data.url, "https://signed/u2/p.jpg?ttl=300");
+  assert.equal(body.data.expires_at, new Date(NOW.getTime() + 300_000).toISOString());
+});
+
+test("photo view hidden from others answers 404 without a URL", async () => {
+  const { backend } = fakeBackend({ api_photo_access: { error: { status: 404, code: "NOT_FOUND", message: "Photo not found" } } });
+  const { status, body } = await send(backend, request("GET", `/v1/photos/${PHOTO}`, { token: "good" }));
+  assert.equal(status, 404);
+  assert.equal(body.data, undefined);
+});
+
+test("delete and reorder call the database and remove the deleted file", async () => {
+  const { backend, calls, removed } = fakeBackend({ api_photo_delete: { data: {}, storage: { remove_keys: ["u1/p.jpg"] } } });
+  assert.equal((await send(backend, request("DELETE", `/v1/me/photos/${PHOTO}`, { token: "good" }))).status, 200);
+  assert.equal((await send(backend, request("PATCH", "/v1/me/photos/order", { token: "good", body: `{"photo_ids":["${PHOTO}"]}` }))).status, 200);
+  assert.deepEqual(removed, ["u1/p.jpg"]);
+  assert.deepEqual(calls.at(-1), { fn: "api_photos_reorder", args: { p_photo_ids: [PHOTO] }, token: "good" });
 });

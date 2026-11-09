@@ -48,6 +48,8 @@
 		<string>en</string>
 		<string>ru</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a profile photo for SportHop.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

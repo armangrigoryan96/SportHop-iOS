@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AppTab: Hashable, CaseIterable {
+enum AppTab: String, Hashable, CaseIterable {
     case discover, myEvents, chat, profile
 }
 
@@ -11,7 +11,8 @@ struct RootTabView: View {
     @Environment(AuthSession.self) private var session
     @Environment(NetworkMonitor.self) private var network
     @Environment(Analytics.self) private var analytics
-    @State private var selection: AppTab = .discover
+    /// Kept across the rebuild that follows a language change.
+    @SceneStorage("selectedTab") private var selection: AppTab = .discover
 
     var body: some View {
         @Bindable var gate = gate

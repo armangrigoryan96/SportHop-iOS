@@ -63,6 +63,22 @@ struct APIClient: Sendable {
         try await execute(await makeRequest(url: baseURL.appending(path: path), method: method))
     }
 
+    /// Raw file upload to a one-time storage URL (no session token: the URL itself grants access).
+    func upload(_ data: Data, to url: URL, contentType: String) async throws {
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        let response: URLResponse
+        do {
+            (_, response) = try await session.upload(for: request, from: data)
+        } catch {
+            throw APIError.temporarilyUnavailable
+        }
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw APIError.temporarilyUnavailable
+        }
+    }
+
     private func makeRequest(url: URL, method: String) async -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = method

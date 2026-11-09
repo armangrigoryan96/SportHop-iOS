@@ -25,6 +25,9 @@ struct SportHopApp: App {
     var body: some Scene {
         WindowGroup {
             RootTabView()
+                // Navigation titles and tab labels are cached by UIKit and don't follow a
+                // locale change; rebuilding the tabs applies the new language everywhere.
+                .id(language)
                 .environment(session)
                 .environment(gate)
                 .environment(network)

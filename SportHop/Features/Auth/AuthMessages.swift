@@ -4,8 +4,10 @@ import SwiftUI
 enum AuthMessages {
     /// Nil for a cancelled provider sheet: the user simply returns to the sign-in screen.
     static func message(for error: Error) -> LocalizedStringKey? {
+        // `as LocalizedStringKey` picks the APIError overload; without it this function calls
+        // itself forever (its own return type is optional) and the app crashes.
         if let failure = error as? AuthFailure { return message(for: failure) }
-        if let apiError = error as? APIError { return message(for: apiError) }
+        if let apiError = error as? APIError { return message(for: apiError) as LocalizedStringKey }
         return "Something went wrong. Please try again."
     }
 

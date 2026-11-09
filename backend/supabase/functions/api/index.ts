@@ -5,6 +5,9 @@ import { type Backend, handle, type RpcResult } from "./router.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const bucket = () => service.storage.from("profile-photos");
 
 function client(token: string | null) {
   return createClient(url, anonKey, {
@@ -30,6 +33,36 @@ const backend: Backend = {
     const { data, error } = await client(token).rpc(fn, args);
     if (error) throw new Error(`${fn}: ${error.code ?? ""} ${error.message}`);
     return data as RpcResult;
+  },
+  async serviceRpc(fn, args) {
+    const { data, error } = await service.rpc(fn, args);
+    if (error) throw new Error(`${fn}: ${error.code ?? ""} ${error.message}`);
+    return (data ?? {}) as RpcResult;
+  },
+  photos: {
+    async uploadUrl(key) {
+      const { data, error } = await bucket().createSignedUploadUrl(key);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+    async download(key) {
+      const { data, error } = await bucket().download(key);
+      if (error || !data) return null;
+      return new Uint8Array(await data.arrayBuffer());
+    },
+    async upload(key, bytes) {
+      const { error } = await bucket().upload(key, bytes, { contentType: "image/jpeg", upsert: true });
+      if (error) throw error;
+    },
+    async remove(keys) {
+      const { error } = await bucket().remove(keys);
+      if (error) throw error;
+    },
+    async signedUrl(key, seconds) {
+      const { data, error } = await bucket().createSignedUrl(key, seconds);
+      if (error) throw error;
+      return data.signedUrl;
+    },
   },
 };
 

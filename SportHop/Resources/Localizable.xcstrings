@@ -34,12 +34,6 @@
         "ru": {
           "variations": {
             "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Остался %lld символ"
-                }
-              },
               "few": {
                 "stringUnit": {
                   "state": "translated",
@@ -50,6 +44,12 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "Осталось %lld символов"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Остался %lld символ"
                 }
               },
               "other": {
@@ -86,12 +86,6 @@
         "ru": {
           "variations": {
             "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Осталось %lld место"
-                }
-              },
               "few": {
                 "stringUnit": {
                   "state": "translated",
@@ -102,6 +96,12 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "Осталось %lld мест"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Осталось %lld место"
                 }
               },
               "other": {
@@ -155,12 +155,22 @@
         }
       }
     },
-    "Add an approved photo to join or host events": {
+    "Add a photo to join or host events": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Чтобы участвовать в событиях или проводить их, нужно одобренное фото"
+            "value": "Добавьте фото, чтобы участвовать в событиях и проводить их"
+          }
+        }
+      }
+    },
+    "Add photo %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить фото %lld"
           }
         }
       }
@@ -175,12 +185,32 @@
         }
       }
     },
-    "Add up to three photos. You need one approved photo to join or host events. A moderator checks new photos before others can see them.": {
+    "Add up to three photos. You need one photo to join or host events.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Можно добавить до трёх фото. Чтобы участвовать в событиях или проводить их, нужно одно одобренное фото. Модератор проверяет новые фото, прежде чем их увидят другие."
+            "value": "Добавьте до трёх фото. Чтобы участвовать в событиях или проводить их, нужно хотя бы одно."
+          }
+        }
+      }
+    },
+    "Added by you. Hidden from other members.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено вами. Скрыто от других участников."
+          }
+        }
+      }
+    },
+    "Added by you. Shown on your profile.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено вами. Видно в профиле."
           }
         }
       }
@@ -315,6 +345,16 @@
         }
       }
     },
+    "Choose from library": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать из галереи"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "ru": {
@@ -435,6 +475,16 @@
         }
       }
     },
+    "Delete photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить фото"
+          }
+        }
+      }
+    },
     "Discover": {
       "localizations": {
         "ru": {
@@ -461,6 +511,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Имя"
+          }
+        }
+      }
+    },
+    "Edit profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редактировать профиль"
           }
         }
       }
@@ -655,6 +715,16 @@
         }
       }
     },
+    "Languages": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Языки"
+          }
+        }
+      }
+    },
     "Languages you speak": {
       "localizations": {
         "ru": {
@@ -685,6 +755,26 @@
         }
       }
     },
+    "Main": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Главное"
+          }
+        }
+      }
+    },
+    "Make main photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать главным"
+          }
+        }
+      }
+    },
     "Meet at public venues": {
       "localizations": {
         "ru": {
@@ -701,6 +791,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мои события"
+          }
+        }
+      }
+    },
+    "Neighborhood (optional)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Район (необязательно)"
           }
         }
       }
@@ -765,6 +865,16 @@
         }
       }
     },
+    "Notifications": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уведомления"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "ru": {
@@ -795,12 +905,32 @@
         }
       }
     },
-    "Photo upload is coming in the next update.": {
+    "Photo": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Загрузка фото появится в следующем обновлении."
+            "value": "Фото"
+          }
+        }
+      }
+    },
+    "Photo %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото %lld"
+          }
+        }
+      }
+    },
+    "Photos": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
           }
         }
       }
@@ -816,6 +946,16 @@
       }
     },
     "Privacy Policy": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Политика конфиденциальности"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -865,6 +1005,16 @@
         }
       }
     },
+    "Replace from library": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить из галереи"
+          }
+        }
+      }
+    },
     "Report anything that feels unsafe": {
       "localizations": {
         "ru": {
@@ -905,12 +1055,32 @@
         }
       }
     },
+    "Save": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        }
+      }
+    },
     "Send code": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Отправить код"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки"
           }
         }
       }
@@ -1015,6 +1185,16 @@
         }
       }
     },
+    "Some fields need attention.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте отмеченные поля."
+          }
+        }
+      }
+    },
     "Something went wrong": {
       "localizations": {
         "ru": {
@@ -1041,6 +1221,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "SportHop только для взрослых"
+          }
+        }
+      }
+    },
+    "Sports": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виды спорта"
           }
         }
       }
@@ -1075,6 +1265,16 @@
         }
       }
     },
+    "Take photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать фото"
+          }
+        }
+      }
+    },
     "Tell players about you": {
       "localizations": {
         "ru": {
@@ -1096,6 +1296,16 @@
       }
     },
     "Terms of Service": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия использования"
+          }
+        }
+      }
+    },
+    "Terms of service": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1131,6 +1341,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Документ обновился. Ознакомьтесь с ним ещё раз."
+          }
+        }
+      }
+    },
+    "The first photo is your main photo.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Первое фото — главное."
           }
         }
       }
@@ -1195,6 +1415,26 @@
         }
       }
     },
+    "This photo can't be used. Try another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это фото не подходит. Попробуйте другое."
+          }
+        }
+      }
+    },
+    "This photo is larger than 10 MB. Choose a smaller one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото больше 10 МБ. Выберите другое."
+          }
+        }
+      }
+    },
     "This sign-in method isn't available right now.": {
       "localizations": {
         "ru": {
@@ -1255,6 +1495,16 @@
         }
       }
     },
+    "Too many uploads. Try again in an hour.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком много загрузок. Попробуйте через час."
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "ru": {
@@ -1298,12 +1548,6 @@
         "ru": {
           "variations": {
             "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "До %lld символа"
-                }
-              },
               "few": {
                 "stringUnit": {
                   "state": "translated",
@@ -1314,6 +1558,12 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "До %lld символов"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "До %lld символа"
                 }
               },
               "other": {

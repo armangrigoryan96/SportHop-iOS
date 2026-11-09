@@ -37,15 +37,26 @@ struct SportChip: View {
 
 /// Non-interactive label, e.g. "Beginner-friendly".
 struct TagLabel: View {
-    let title: LocalizedStringKey
-    var systemImage: String?
+    private let title: Text
+    private let systemImage: String?
+
+    init(title: LocalizedStringKey, systemImage: String? = nil) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+    }
+
+    /// Already-localized text, e.g. a sport name from the server.
+    init(verbatim title: String, systemImage: String? = nil) {
+        self.title = Text(verbatim: title)
+        self.systemImage = systemImage
+    }
 
     var body: some View {
         Group {
             if let systemImage {
-                Label(title, systemImage: systemImage)
+                Label { title } icon: { Image(systemName: systemImage) }
             } else {
-                Text(title)
+                title
             }
         }
         .font(Theme.Fonts.caption.weight(.medium))

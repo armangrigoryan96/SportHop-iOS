@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// UI language switch. Full Settings screen arrives in SC-03.
+/// UI language switch, shown in Settings.
 struct LanguagePicker: View {
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 

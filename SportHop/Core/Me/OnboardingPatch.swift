@@ -11,6 +11,7 @@ struct OnboardingPatch: Encodable, Equatable, Sendable {
     var acknowledgedGuidelinesVersion: String?
     var displayName: String?
     var homeCityID: String?
+    var neighborhood: String?
     var sports: [String]?
     var languages: [String]?
     var about: String?
@@ -19,7 +20,7 @@ struct OnboardingPatch: Encodable, Equatable, Sendable {
     var skipSteps: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case about, sports, languages
+        case about, sports, languages, neighborhood
         case dateOfBirth = "date_of_birth"
         case confirmAdult = "confirm_adult"
         case acceptedTermsVersion = "accepted_terms_version"

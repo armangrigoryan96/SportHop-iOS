@@ -26,6 +26,8 @@ final class AuthSession {
     @ObservationIgnored let auth: AuthService
     @ObservationIgnored let meService: MeService
     @ObservationIgnored let privateData: PrivateDataRegistry
+    /// Downloaded profile photos; purged with the account's other private data.
+    @ObservationIgnored let photos: ProfilePhotoStore
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var isSigningOut = false
 
@@ -41,6 +43,9 @@ final class AuthSession {
         self.auth = auth
         self.meService = meService
         self.privateData = privateData
+        let photos = ProfilePhotoStore(meService: meService)
+        self.photos = photos
+        privateData.register("profile-photos", purge: { photos.purge() })
     }
 
     var isSignedIn: Bool {
@@ -116,6 +121,36 @@ final class AuthSession {
             // e.g. AGE_REQUIREMENT_NOT_MET: reload so the flow shows the blocked state.
             await refreshMe()
             throw APIError.forbidden(code: code)
+        }
+    }
+
+    func updateProfile(_ patch: OnboardingPatch) async throws {
+        try await applyMe { try await self.meService.updateProfile(patch) }
+    }
+
+    /// `jpeg` must come from `PhotoEncoder`.
+    func uploadPhoto(_ jpeg: Data, slot: Int) async throws {
+        try await applyMe { try await self.meService.uploadPhoto(jpeg, slot: slot) }
+    }
+
+    /// Moves the photo to slot 1, which makes it the avatar.
+    func makeMainPhoto(id: String) async throws {
+        guard let photos = me?.photos.sorted(by: { $0.slot < $1.slot }).map(\.id) else { return }
+        let ids = [id] + photos.filter { $0 != id }
+        try await applyMe { try await self.meService.reorderPhotos(ids) }
+    }
+
+    func deletePhoto(id: String) async throws {
+        try await applyMe { try await self.meService.deletePhoto(id: id) }
+        photos.forget(id)
+    }
+
+    private func applyMe(_ operation: () async throws -> Me) async throws {
+        do {
+            me = try await operation()
+        } catch APIError.unauthorized {
+            await sessionExpired()
+            throw APIError.unauthorized
         }
     }
 

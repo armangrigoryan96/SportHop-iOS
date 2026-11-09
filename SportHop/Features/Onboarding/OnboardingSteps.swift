@@ -136,7 +136,7 @@ struct ProfileBasicsStep: View {
 }
 
 /// Optional: three photo slots. Joining and hosting need one approved photo.
-/// Upload, crop and review arrive with the profile screens (SC-03).
+/// After the first photo the flow moves on; the other slots can be filled in Edit profile.
 struct PhotosStep: View {
     @Environment(AuthSession.self) private var session
     let me: Me
@@ -146,21 +146,10 @@ struct PhotosStep: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.large) {
                 OnboardingHeader(title: "Add photos", step: 2)
-                Text(
-                    // swiftlint:disable:next line_length
-                    "Add up to three photos. You need one approved photo to join or host events. A moderator checks new photos before others can see them."
-                )
+                Text("Add up to three photos. You need one photo to join or host events.")
                     .foregroundStyle(Theme.Colors.textMuted)
 
-                HStack(spacing: Theme.Spacing.small) {
-                    ForEach(1...3, id: \.self) { slot in
-                        PhotoSlotView(photo: me.photos.first { $0.slot == slot })
-                    }
-                }
-
-                Text("Photo upload is coming in the next update.")
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textMuted)
+                PhotoSlotsEditor(photos: me.photos)
 
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
@@ -183,46 +172,6 @@ struct PhotosStep: View {
             try await session.updateOnboarding(OnboardingPatch(skipSteps: ["photos"]))
         } catch {
             self.error = AuthMessages.message(for: error)
-        }
-    }
-}
-
-struct PhotoSlotView: View {
-    let photo: Me.Photo?
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.control)
-            .fill(Theme.Colors.secondary)
-            .aspectRatio(3 / 4, contentMode: .fit)
-            .overlay {
-                VStack(spacing: Theme.Spacing.tiny) {
-                    Image(systemName: icon)
-                        .font(.title2)
-                    if let status {
-                        Text(status)
-                            .font(Theme.Fonts.caption)
-                    }
-                }
-                .foregroundStyle(Theme.Colors.primary)
-            }
-            .accessibilityElement(children: .combine)
-    }
-
-    private var icon: String {
-        switch photo?.reviewStatus {
-        case nil: "plus"
-        case .pending: "hourglass"
-        case .approved: "checkmark.circle"
-        case .rejected: "exclamationmark.triangle"
-        }
-    }
-
-    private var status: LocalizedStringKey? {
-        switch photo?.reviewStatus {
-        case nil: nil
-        case .pending: "In review"
-        case .approved: "Approved"
-        case .rejected: "Not approved"
         }
     }
 }

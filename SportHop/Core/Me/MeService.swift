@@ -8,6 +8,41 @@ protocol MeService: Sendable {
     func unregisterDevice(installationID: String) async throws
     /// Throws `APIError.forbidden("REAUTHENTICATION_REQUIRED")` unless the sign-in is recent.
     func checkCanLinkProvider() async throws
+    /// `PATCH /v1/me/profile`: same fields as onboarding, without age, consent or skip steps.
+    func updateProfile(_ patch: OnboardingPatch) async throws -> Me
+    /// Uploads a JPEG made by `PhotoEncoder` into a slot (replacing what's there) and returns
+    /// the updated account. The server checks the file and strips its metadata.
+    func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me
+    /// All photo IDs in their new order; the first one becomes the avatar.
+    func reorderPhotos(_ ids: [String]) async throws -> Me
+    func deletePhoto(id: String) async throws -> Me
+    /// Short-lived signed URL (5 minutes) for a photo the user may see.
+    func photoURL(id: String) async throws -> URL
+}
+
+/// Defaults for services without profile editing (unconfigured builds, test stubs).
+extension MeService {
+    func updateProfile(_ patch: OnboardingPatch) async throws -> Me { throw APIError.notConfigured }
+    func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me { throw APIError.notConfigured }
+    func reorderPhotos(_ ids: [String]) async throws -> Me { throw APIError.notConfigured }
+    func deletePhoto(id: String) async throws -> Me { throw APIError.notConfigured }
+    func photoURL(id: String) async throws -> URL { throw APIError.notConfigured }
+}
+
+/// `POST /v1/me/photos/upload-intent` response.
+struct PhotoUploadIntent: Decodable, Sendable {
+    let uploadID: String
+    let uploadURL: URL
+
+    enum CodingKeys: String, CodingKey {
+        case uploadID = "upload_id"
+        case uploadURL = "upload_url"
+    }
+}
+
+/// `GET /v1/photos/:id` response.
+struct PhotoAccess: Decodable, Sendable {
+    let url: URL
 }
 
 struct LiveMeService: MeService {
@@ -29,6 +64,33 @@ struct LiveMeService: MeService {
 
     func checkCanLinkProvider() async throws {
         let _: APIEnvelope<IgnoredData> = try await client.send("v1/me/identities/link-check", method: "POST")
+    }
+
+    func updateProfile(_ patch: OnboardingPatch) async throws -> Me {
+        let envelope: APIEnvelope<Me> = try await client.send("v1/me/profile", method: "PATCH", body: patch)
+        return envelope.data
+    }
+
+    func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me {
+        let intent: APIEnvelope<PhotoUploadIntent> = try await client.post("v1/me/photos/upload-intent", body: ["slot": slot])
+        try await client.upload(jpeg, to: intent.data.uploadURL, contentType: "image/jpeg")
+        let envelope: APIEnvelope<Me> = try await client.send("v1/me/photos/\(intent.data.uploadID)/finalize", method: "POST")
+        return envelope.data
+    }
+
+    func reorderPhotos(_ ids: [String]) async throws -> Me {
+        let envelope: APIEnvelope<Me> = try await client.send("v1/me/photos/order", method: "PATCH", body: ["photo_ids": ids])
+        return envelope.data
+    }
+
+    func deletePhoto(id: String) async throws -> Me {
+        let envelope: APIEnvelope<Me> = try await client.send("v1/me/photos/\(id)", method: "DELETE")
+        return envelope.data
+    }
+
+    func photoURL(id: String) async throws -> URL {
+        let envelope: APIEnvelope<PhotoAccess> = try await client.get("v1/photos/\(id)")
+        return envelope.data.url
     }
 }
 
@@ -168,6 +230,45 @@ actor MockMeService: MeService {
     func unregisterDevice(installationID: String) async throws {}
 
     func checkCanLinkProvider() async throws {}
+
+    func updateProfile(_ patch: OnboardingPatch) async throws -> Me {
+        try await updateOnboarding(patch)
+    }
+
+    /// Photos are kept as temporary files so `photoURL` can hand out file URLs.
+    func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me {
+        try await Task.sleep(for: .milliseconds(300))
+        var draft = Draft(try await fetchMe())
+        let id = UUID().uuidString
+        try jpeg.write(to: Self.photoFile(id))
+        draft.photos.removeAll { $0.slot == slot }
+        draft.photos.append(.init(id: id, slot: slot, reviewStatus: .approved))
+        draft.photos.sort { $0.slot < $1.slot }
+        accounts[draft.id] = draft.me
+        return draft.me
+    }
+
+    func reorderPhotos(_ ids: [String]) async throws -> Me {
+        var draft = Draft(try await fetchMe())
+        draft.photos = ids.enumerated().compactMap { index, id in
+            draft.photos.first { $0.id == id }.map { Me.Photo(id: $0.id, slot: index + 1, reviewStatus: $0.reviewStatus) }
+        }
+        accounts[draft.id] = draft.me
+        return draft.me
+    }
+
+    func deletePhoto(id: String) async throws -> Me {
+        var draft = Draft(try await fetchMe())
+        draft.photos.removeAll { $0.id == id }
+        accounts[draft.id] = draft.me
+        return draft.me
+    }
+
+    func photoURL(id: String) async throws -> URL { Self.photoFile(id) }
+
+    private static func photoFile(_ id: String) -> URL {
+        URL.temporaryDirectory.appending(path: "mock-photo-\(id).jpg")
+    }
 
     private func userID() async throws -> String {
         guard let id = await currentUserID() else { throw APIError.unauthorized }

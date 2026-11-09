@@ -4,7 +4,11 @@
 // Business rules live in PostgreSQL functions (migrations/*_api_functions.sql). This layer only
 // checks the session, parses the request, calls the function and maps its result to HTTP.
 
-export type RpcResult = { data?: unknown; error?: RpcError };
+import { cleanJpeg } from "./jpeg.ts";
+
+/** `storage` tells this layer which files to touch; it never reaches the client. */
+export type RpcResult = { data?: unknown; error?: RpcError; storage?: StorageHint };
+export type StorageHint = { upload_key?: string; key?: string; remove_keys?: string[] };
 export type RpcError = { status: number; code: string; message: string; field_errors?: Record<string, string> };
 
 export interface Backend {
@@ -12,7 +16,25 @@ export interface Backend {
   verifyToken(token: string): Promise<{ userId: string; claims: Record<string, unknown> } | null>;
   /** Calls a database function as the given user (or as a guest when token is null). */
   rpc(fn: string, args: Record<string, unknown>, token: string | null): Promise<RpcResult>;
+  /** Calls a database function with the service role (for steps clients must not call directly). */
+  serviceRpc(fn: string, args: Record<string, unknown>): Promise<RpcResult>;
+  /** Private `profile-photos` bucket, accessed with the service role. */
+  photos: PhotoStorage;
 }
+
+export interface PhotoStorage {
+  /** One-time URL the app PUTs the JPEG to. */
+  uploadUrl(key: string): Promise<string>;
+  download(key: string): Promise<Uint8Array | null>;
+  /** Overwrites the file at key. */
+  upload(key: string, bytes: Uint8Array): Promise<void>;
+  remove(keys: string[]): Promise<void>;
+  signedUrl(key: string, seconds: number): Promise<string>;
+}
+
+/** Photo view URLs expire within five minutes (SC-03). */
+export const PHOTO_URL_SECONDS = 300;
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 export const MAX_BODY_BYTES = 16 * 1024;
 /** Linking another sign-in method needs a sign-in no older than this. */
@@ -64,6 +86,68 @@ async function route(ctx: Context): Promise<Response> {
     return fromRpc(ctx, await ctx.backend.rpc("api_me_update_onboarding", { payload: body }, session.token));
   }
 
+  if (path === "/v1/me/profile" && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_update_profile", { payload: body }, session.token));
+  }
+
+  const profile = path.match(new RegExp(`^/v1/profiles/(${UUID})$`, "i"));
+  if (profile && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_profile", { p_profile_id: profile[1] }, session.token));
+  }
+
+  if (path === "/v1/me/photos/upload-intent" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const result = await ctx.backend.rpc("api_photo_upload_intent", { p_slot: body.slot ?? null }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    await removeQuietly(ctx, result.storage?.remove_keys);
+    const uploadUrl = await ctx.backend.photos.uploadUrl(result.storage!.upload_key!);
+    return json(ctx, 200, { data: { ...(result.data as object), upload_url: uploadUrl, content_type: "image/jpeg" } });
+  }
+
+  const finalize = path.match(new RegExp(`^/v1/me/photos/(${UUID})/finalize$`, "i"));
+  if (finalize && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return finalizePhoto(ctx, session, finalize[1]);
+  }
+
+  if (path === "/v1/me/photos/order" && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_photos_reorder", { p_photo_ids: body.photo_ids ?? null }, session.token));
+  }
+
+  const photo = path.match(new RegExp(`^/v1/me/photos/(${UUID})$`, "i"));
+  if (photo && method === "DELETE") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const result = await ctx.backend.rpc("api_photo_delete", { p_photo_id: photo[1] }, session.token);
+    if (!result.error) await removeQuietly(ctx, result.storage?.remove_keys);
+    return fromRpc(ctx, result);
+  }
+
+  const photoView = path.match(new RegExp(`^/v1/photos/(${UUID})$`, "i"));
+  if (photoView && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const result = await ctx.backend.rpc("api_photo_access", { p_photo_id: photoView[1] }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    const url = await ctx.backend.photos.signedUrl(result.storage!.key!, PHOTO_URL_SECONDS);
+    const expiresAt = new Date(ctx.now().getTime() + PHOTO_URL_SECONDS * 1000).toISOString();
+    return json(ctx, 200, { data: { id: photoView[1], url, expires_at: expiresAt } });
+  }
+
   const device = path.match(/^\/v1\/me\/devices\/([0-9A-Za-z-]{8,64})$/);
   if (device && method === "DELETE") {
     const session = await requireSession(ctx);
@@ -87,6 +171,42 @@ async function route(ctx: Context): Promise<Response> {
   }
 
   return errorResponse(ctx, { status: 404, code: "NOT_FOUND", message: "Not found" });
+}
+
+// Checks the uploaded file, strips its metadata in place, then commits it to its slot.
+async function finalizePhoto(ctx: Context, session: Session, uploadId: string): Promise<Response> {
+  const found = await ctx.backend.rpc("api_photo_upload_key", { p_upload_id: uploadId }, session.token);
+  if (found.error) return errorResponse(ctx, found.error);
+  const key = found.storage!.key!;
+
+  const original = await ctx.backend.photos.download(key);
+  if (!original) {
+    return errorResponse(ctx, { status: 409, code: "UPLOAD_MISSING", message: "Upload the photo before finishing" });
+  }
+  const cleaned = cleanJpeg(original);
+  if (!cleaned.ok) {
+    await ctx.backend.serviceRpc("photo_discard_upload", { p_upload_id: uploadId, p_owner_id: session.userId });
+    await removeQuietly(ctx, [key]);
+    const message = cleaned.reason === "too_large" ? "Photo is larger than 10 MB"
+      : cleaned.reason === "too_many_pixels" ? "Photo is larger than 1600 px"
+      : "File is not a valid JPEG photo";
+    return errorResponse(ctx, { status: 400, code: "INVALID_IMAGE", message, field_errors: { photo: cleaned.reason } });
+  }
+  await ctx.backend.photos.upload(key, cleaned.bytes);
+
+  const committed = await ctx.backend.serviceRpc("photo_commit_upload", { p_upload_id: uploadId, p_owner_id: session.userId });
+  if (!committed.error) await removeQuietly(ctx, committed.storage?.remove_keys);
+  return fromRpc(ctx, committed);
+}
+
+// Leftover files are harmless (the bucket is private), so a failed removal never fails a request.
+async function removeQuietly(ctx: Context, keys: string[] | undefined) {
+  if (!keys?.length) return;
+  try {
+    await ctx.backend.photos.remove(keys);
+  } catch {
+    // ignore
+  }
 }
 
 /** Latest authentication time (seconds) from the Supabase JWT `amr` claim. */
