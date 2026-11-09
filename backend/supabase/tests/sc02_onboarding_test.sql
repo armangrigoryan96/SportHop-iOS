@@ -218,7 +218,7 @@ select pg_temp.check(
   'analytics drops events with non-allowlisted properties');
 reset role;
 select pg_temp.check(
-  (select account_id from analytics_events) = (select id from t where name = 'adult'),
+  (select account_id from analytics_events where received_at = now()) = (select id from t where name = 'adult'),
   'analytics account id comes from the session');
 
 -- Constraints hold even for privileged writes -----------------------------------------------------------------
