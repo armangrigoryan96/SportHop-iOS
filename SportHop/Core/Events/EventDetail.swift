@@ -8,13 +8,13 @@ struct EventDetail: Decodable, Equatable, Sendable {
         case draft, published, completed, cancelled
     }
 
-    enum PaymentMode: String, Decodable, Sendable {
+    enum PaymentMode: String, CaseIterable, Decodable, Sendable {
         case free
         case payAtVenue = "pay_at_venue"
         case payOrganizer = "pay_organizer"
     }
 
-    enum BookingStatus: String, Decodable, Sendable {
+    enum BookingStatus: String, CaseIterable, Decodable, Sendable {
         case notNeeded = "not_needed"
         case notYetReserved = "not_yet_reserved"
         case hostReserved = "host_reserved"
@@ -100,6 +100,8 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let description: String
     let equipmentNotes: String
     let cancellationNote: String
+    /// Why the host cancelled; nil unless cancelled.
+    let cancelReason: String?
     let host: Host
     /// Nil for guests.
     let roster: [Member]?
@@ -123,6 +125,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
         case spotsLeft = "spots_left"
         case equipmentNotes = "equipment_notes"
         case cancellationNote = "cancellation_note"
+        case cancelReason = "cancel_reason"
     }
 
     var price: Money { Money(minorUnits: priceMinor, currencyCode: currency) }

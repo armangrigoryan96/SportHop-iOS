@@ -121,6 +121,69 @@ async function route(ctx: Context): Promise<Response> {
     return fromRpc(ctx, await ctx.backend.rpc("api_event_detail", { p_event_id: event[1] }, session?.token ?? null));
   }
 
+  // Event authoring (SC-05). A retried create with the same Idempotency-Key returns the same draft;
+  // publish and cancel are safe to retry by themselves.
+  if (path === "/v1/events" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const key = request.headers.get("Idempotency-Key")?.trim() ?? "";
+    if (!new RegExp(`^${UUID}$`, "i").test(key)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Idempotency-Key header must be a UUID" });
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_create", { payload: body, p_idempotency_key: key }, session.token));
+  }
+
+  if (event && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_update", { p_event_id: event[1], payload: body }, session.token));
+  }
+
+  if (event && method === "DELETE") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_delete", { p_event_id: event[1] }, session.token));
+  }
+
+  const eventCommand = path.match(new RegExp(`^/v1/events/(${UUID})/(edit|publish|cancel)$`, "i"));
+  if (eventCommand && method === (eventCommand[2] === "edit" ? "GET" : "POST")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const id = eventCommand[1];
+    if (eventCommand[2] === "edit") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_edit", { p_event_id: id }, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (eventCommand[2] === "publish") {
+      const version = body.expected_version;
+      if (version !== undefined && version !== null && !Number.isInteger(version)) {
+        return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid expected_version", field_errors: { expected_version: "invalid" } });
+      }
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_publish", { p_event_id: id, p_expected_version: version ?? null }, session.token));
+    }
+    const reason = typeof body.reason === "string" ? body.reason : null;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_cancel", { p_event_id: id, p_reason: reason }, session.token));
+  }
+
+  if (path === "/v1/me/events" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const section = new URL(request.url).searchParams.get("section");
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_events", { p_section: section }, session.token));
+  }
+
+  if (path === "/v1/venues" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    return fromRpc(ctx, await ctx.backend.rpc("api_venues", { p_city_id: params.get("city_id"), p_q: params.get("q") }, session.token));
+  }
+
   if (path === "/v1/me/photos/upload-intent" && method === "POST") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;

@@ -8,7 +8,12 @@ struct EventDetailsView: View {
     let eventID: String
     @Environment(\.eventService) private var service
     @Environment(AuthSession.self) private var session
+    @Environment(\.hostEventService) private var hostService
     @State private var state: LoadState<EventDetail> = .loading
+    /// The host's editor view, loaded when they tap Edit.
+    @State private var editing: HostEvent?
+    @State private var isCancelling = false
+    @State private var manageError: LocalizedStringKey?
 
     var body: some View {
         LoadStateView(
@@ -16,14 +21,44 @@ struct EventDetailsView: View {
             retry: { Task { await load() } },
             skeleton: { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) },
             empty: { EmptyView() },
-            content: { EventDetailsContent(event: $0) }
+            content: { event in
+                EventDetailsContent(event: event, onEdit: { Task { await edit() } }, onCancel: { isCancelling = true })
+            }
         )
         .background(Theme.Colors.background)
         .navigationTitle("Event")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing, onDismiss: reload) { event in
+            NavigationStack {
+                EventFormView(event: event) { _ in }
+            }
+        }
+        .sheet(isPresented: $isCancelling) {
+            NavigationStack {
+                CancelEventView(eventID: eventID, onCancelled: reload)
+            }
+        }
+        .alert(Text("Couldn't open the editor"), isPresented: Binding(
+            get: { manageError != nil }, set: { if !$0 { manageError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(manageError ?? "")
+        }
         .task { await load() }
         .refreshable { await load() }
         .onChange(of: session.isSignedIn) { _, _ in Task { await load() } }
+    }
+
+    private func reload() {
+        Task { await load() }
+    }
+
+    private func edit() async {
+        do {
+            editing = try await hostService.editable(id: eventID)
+        } catch {
+            manageError = EventMessages.command(error)
+        }
     }
 
     private func load() async {
@@ -39,6 +74,8 @@ struct EventDetailsView: View {
 
 private struct EventDetailsContent: View {
     let event: EventDetail
+    let onEdit: () -> Void
+    let onCancel: () -> Void
     @Environment(ConfigStore.self) private var configStore
     @Environment(AuthSession.self) private var session
     @Environment(\.locale) private var locale
@@ -46,6 +83,9 @@ private struct EventDetailsContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.large) {
+                if event.status == .cancelled {
+                    cancelledNotice
+                }
                 SportArtwork(sportID: event.sportID)
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.small) {
@@ -74,12 +114,27 @@ private struct EventDetailsContent: View {
             .padding(Theme.Spacing.medium)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventActionBar(event: event)
+            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel)
         }
     }
 
     private var sportName: String {
         configStore.config?.sports.first { $0.id == event.sportID }?.names.name(for: locale) ?? event.sportID
+    }
+
+    private var cancelledNotice: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            Label("This event was cancelled", systemImage: "xmark.circle")
+                .font(Theme.Fonts.headline)
+            if let reason = event.cancelReason {
+                TranslatableText(text: reason)
+            }
+            Text("Refunds are arranged with the organizer.")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 
     // MARK: Host
@@ -220,7 +275,7 @@ private struct EventDetailsContent: View {
 }
 
 /// Sport artwork until real event photos exist (v1 has no event image uploads).
-private struct SportArtwork: View {
+struct SportArtwork: View {
     let sportID: String
 
     var body: some View {

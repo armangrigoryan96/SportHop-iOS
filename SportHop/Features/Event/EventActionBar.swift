@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Bottom call to action, one per server `viewer.action`. Sign-in and profile completion work
-/// now (through the protected-action gate); join, leave, chat and manage commands arrive with
-/// SC-06–SC-08, so those buttons show the right state but stay disabled until then.
+/// Bottom call to action, one per server `viewer.action`. Sign-in, profile completion and the
+/// host's edit/cancel work now; join, leave and chat commands arrive with SC-06–SC-08, so those
+/// buttons show the right state but stay disabled until then.
 struct EventActionBar: View {
     let event: EventDetail
+    var onEdit: () -> Void = {}
+    var onCancel: () -> Void = {}
     @Environment(ProtectedActionGate.self) private var gate
 
     var body: some View {
@@ -15,7 +17,9 @@ struct EventActionBar: View {
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .frame(maxWidth: .infinity)
             }
-            if let primary {
+            if event.viewer.action == .manage {
+                hostButtons
+            } else if let primary {
                 Button(primary.title, action: primary.action ?? {})
                     .buttonStyle(.primary)
                     .frame(maxWidth: .infinity)
@@ -39,6 +43,24 @@ struct EventActionBar: View {
         .background(.regularMaterial)
     }
 
+    /// Editing stops at the start time; cancelling is possible until the end.
+    @ViewBuilder
+    private var hostButtons: some View {
+        HStack(spacing: Theme.Spacing.small) {
+            Button("Edit event", action: onEdit)
+                .buttonStyle(.primary)
+                .disabled(event.startAt <= .now)
+            Button("Cancel event", action: onCancel)
+                .buttonStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        if event.startAt <= .now {
+            Text("The event has started, so it can't be edited. You can still cancel it.")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+    }
+
     private struct Primary {
         let title: LocalizedStringKey
         /// Nil until the command exists (SC-06+).
@@ -52,7 +74,7 @@ struct EventActionBar: View {
         case .request: Primary(title: "Request to join", action: nil)
         case .joinWaitlist: Primary(title: "Join waitlist", action: nil)
         case .openChat: Primary(title: "Open chat", action: nil)
-        case .manage: Primary(title: "Manage event", action: nil)
+        case .manage: nil
         case .pending, .waitlisted, .full, .started, .ended, .cancelled, .unavailable: nil
         }
     }

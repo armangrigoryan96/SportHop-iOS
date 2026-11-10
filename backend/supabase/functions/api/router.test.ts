@@ -34,8 +34,8 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
   return { backend, calls, files, removed };
 }
 
-function request(method: string, path: string, init: { token?: string; body?: string } = {}) {
-  const headers: Record<string, string> = {};
+function request(method: string, path: string, init: { token?: string; body?: string; headers?: Record<string, string> } = {}) {
+  const headers: Record<string, string> = { ...init.headers };
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
   return new Request(`https://x.supabase.co/functions/v1/api${path}`, { method, headers, body: init.body });
 }
@@ -254,4 +254,50 @@ test("event details pass the session when present and reject a bad token", async
   assert.equal((await send(backend, request("GET", `/v1/events/${id}`, { token: "expired" }))).status, 401);
   assert.equal((await send(backend, request("GET", "/v1/events/not-a-uuid"))).status, 404);
   assert.deepEqual(calls.map((c) => [c.args.p_event_id, c.token]), [[id, null], [id, "good"]]);
+});
+
+test("event authoring routes need a session and call the database as the host", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const key = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const { backend, calls } = fakeBackend();
+  const routes: [string, string, string?][] = [
+    ["POST", "/v1/events", '{"title":"Sunday football"}'],
+    ["GET", `/v1/events/${id}/edit`],
+    ["PATCH", `/v1/events/${id}`, '{"expected_version":2,"title":"Sunday football"}'],
+    ["POST", `/v1/events/${id}/publish`, '{"expected_version":2}'],
+    ["POST", `/v1/events/${id}/cancel`, '{"reason":"Rain"}'],
+    ["DELETE", `/v1/events/${id}`],
+    ["GET", "/v1/me/events?section=hosting"],
+    ["GET", "/v1/venues?city_id=tbilisi&q=park"],
+  ];
+  for (const [method, path, body] of routes) {
+    const headers = { "Idempotency-Key": key };
+    assert.equal((await send(backend, request(method, path, { body, headers }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body, headers }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
+    ["api_event_create", { payload: { title: "Sunday football" }, p_idempotency_key: key }, "good"],
+    ["api_event_edit", { p_event_id: id }, "good"],
+    ["api_event_update", { p_event_id: id, payload: { expected_version: 2, title: "Sunday football" } }, "good"],
+    ["api_event_publish", { p_event_id: id, p_expected_version: 2 }, "good"],
+    ["api_event_cancel", { p_event_id: id, p_reason: "Rain" }, "good"],
+    ["api_event_delete", { p_event_id: id }, "good"],
+    ["api_me_events", { p_section: "hosting" }, "good"],
+    ["api_venues", { p_city_id: "tbilisi", p_q: "park" }, "good"],
+  ]);
+});
+
+test("create needs a UUID idempotency key; wrong methods are not found", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend();
+  for (const headers of [{}, { "Idempotency-Key": "retry-1" }]) {
+    const { status, body } = await send(backend, request("POST", "/v1/events", { token: "good", body: "{}", headers }));
+    assert.equal(status, 400);
+    assert.equal(body.error.code, "VALIDATION");
+  }
+  assert.equal((await send(backend, request("GET", `/v1/events/${id}/publish`, { token: "good" }))).status, 404);
+  assert.equal((await send(backend, request("POST", `/v1/events/${id}/edit`, { token: "good", body: "{}" }))).status, 404);
+  const bad = await send(backend, request("POST", `/v1/events/${id}/publish`, { token: "good", body: '{"expected_version":"2"}' }));
+  assert.equal(bad.status, 400);
+  assert.equal(calls.length, 0);
 });

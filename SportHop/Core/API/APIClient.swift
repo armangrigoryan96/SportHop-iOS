@@ -59,10 +59,12 @@ struct APIClient: Sendable {
         try await send(path, method: "POST", body: body)
     }
 
-    /// Command with a JSON body (POST, PATCH).
-    func send<Body: Encodable, Value: Decodable>(_ path: String, method: String, body: Body) async throws -> APIEnvelope<Value> {
+    /// Command with a JSON body (POST, PATCH). `headers` carries e.g. an Idempotency-Key.
+    func send<Body: Encodable, Value: Decodable>(_ path: String, method: String, body: Body,
+                                                 headers: [String: String] = [:]) async throws -> APIEnvelope<Value> {
         var request = await makeRequest(url: baseURL.appending(path: path), method: method)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.httpBody = try Self.encoder.encode(body)
         return try await execute(request)
     }

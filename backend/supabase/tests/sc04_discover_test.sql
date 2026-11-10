@@ -136,7 +136,7 @@ select pg_temp.check(
 
 -- Pagination
 select pg_temp.check(public.api_events_search('{"city": "tbilisi", "limit": 2}') ? 'next_cursor'
-  and not public.api_events_search('{"city": "tbilisi", "limit": 5}') ? 'next_cursor',
+  and not public.api_events_search('{"city": "tbilisi", "limit": 100}') ? 'next_cursor',
   'next_cursor only when more events remain');
 do $$
 declare
@@ -147,7 +147,8 @@ begin
     answer := public.api_events_search(jsonb_build_object('city', 'tbilisi', 'limit', 2, 'cursor', answer->>'next_cursor'));
     all_names := all_names || ',' || pg_temp.names(answer);
   end loop;
-  perform pg_temp.check(all_names = 'soon,tennis,full,waitlist,far', 'paging by start time and ID returns every event once');
+  -- Pages may also hold Dev demo events, which names() leaves out.
+  perform pg_temp.check(array_to_string(array_remove(string_to_array(all_names, ','), ''), ',') = 'soon,tennis,full,waitlist,far', 'paging by start time and ID returns every event once');
 end $$;
 
 -- Validation

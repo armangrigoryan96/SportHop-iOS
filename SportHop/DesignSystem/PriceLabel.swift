@@ -30,6 +30,27 @@ enum PriceFormatter {
     }
 }
 
+/// What the host types as the cost per person, converted to and from integer minor units.
+/// Accepts "20", "20.5" or "20,5"; anything else counts as 0, which the server rejects for paid events.
+enum PriceInput {
+    static func minorUnits(from text: String, currency: String) -> Int {
+        let digits = PriceFormatter.fractionDigits(for: currency)
+        let normalized = text.replacingOccurrences(of: ",", with: ".").filter { $0.isNumber || $0 == "." }
+        guard normalized.filter({ $0 == "." }).count <= 1,
+              let amount = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")) else { return 0 }
+        var scaled = amount * pow(Decimal(10), digits)
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        return NSDecimalNumber(decimal: rounded).intValue
+    }
+
+    static func text(from minorUnits: Int, currency: String) -> String {
+        guard minorUnits > 0 else { return "" }
+        let digits = PriceFormatter.fractionDigits(for: currency)
+        return "\(Decimal(minorUnits) / pow(Decimal(10), digits))"
+    }
+}
+
 /// "₾20 per person" or "Free".
 struct PriceLabel: View {
     let money: Money

@@ -63,3 +63,33 @@ Returns the updated `/v1/me`. Errors: 400 `field_errors`, 403 `AGE_REQUIREMENT_N
 
 `DELETE /v1/me/devices/:installation_id` (sign-out), `POST /v1/me/identities/link-check`
 (403 `REAUTHENTICATION_REQUIRED` if the sign-in is older than 10 minutes). See backend/README.md.
+
+## Event authoring — signed in, host only (SC-05)
+
+- `POST /v1/events` with header `Idempotency-Key: <uuid>` creates a draft. Any subset of fields;
+  a retry with the same key returns the same draft.
+- `PATCH /v1/events/:id` takes `{expected_version, …fields}` and returns 409 `VERSION_CONFLICT`
+  (`field_errors.current_version`) when stale.
+- `POST /v1/events/:id/publish` takes `{expected_version?}`. It creates the host membership and
+  the chat. Publishing again returns the event. Limit: 5 publications a day (429).
+- `POST /v1/events/:id/cancel` takes `{reason}` (1–500). It works until the end time and is safe
+  to retry.
+- `DELETE /v1/events/:id` deletes drafts only (409 `EVENT_NOT_DRAFT`).
+- `GET /v1/events/:id/edit` returns the editor view, including private fields and
+  `locked`/`editable`.
+- `GET /v1/me/events?section=hosting` lists drafts plus upcoming hosted events.
+- `GET /v1/venues?city_id=&q=` lists curated venues plus the caller's own earlier pins.
+
+Fields: `title` (5–80), `description` (20–2000), `sport_id`, `city_id`, and `venue` as either
+`{id}` or `{name, address, lat, lng}` (within 50 km of the city). Then `start_at`/`end_at` (ISO
+with offset; future, within 90 days, 15 min–12 h), `capacity` (2–50 incl. host),
+`beginner_friendly`, `event_languages` (1–5), `equipment_notes` (≤300), `booking_status`,
+`payment_mode`, `price_minor` (integer; free forces 0), `cancellation_note` (≤500),
+`waitlist_enabled`, `payment_instructions` (≤1000), and `external_group_url` (only
+`https://t.me/…` or `https://chat.whatsapp.com/…`). Currency and timezone always come from the
+city.
+
+Once a participant other than the host is accepted, these fields are locked (409
+`EVENT_LOCKED`): sport, city, venue, start/end, payment mode, price and cancellation terms.
+Capacity can then only grow, and never drops below the accepted count. Editing is refused
+after the start (409 `EVENT_STARTED`).

@@ -88,11 +88,3 @@ extension EventCardModel {
         showsMembers: false, avatars: [], participantCount: 0, spotsLeft: 0
     )
 }
-
-/// Placeholder until the event form is built in SC-05.
-struct CreateEventPlaceholderView: View {
-    var body: some View {
-        Text("Create event")
-            .navigationTitle("New event")
-    }
-}

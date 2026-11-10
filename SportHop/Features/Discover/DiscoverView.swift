@@ -39,8 +39,12 @@ struct DiscoverView: View {
                 }
             }
         }
-        .navigationDestination(isPresented: $isCreatingEvent) {
-            CreateEventPlaceholderView()
+        .sheet(isPresented: $isCreatingEvent) {
+            NavigationStack {
+                EventFormView { result in
+                    if case .published(let id) = result { openedEventID = id }
+                }
+            }
         }
         .navigationDestination(item: $openedEventID) { id in
             EventDetailsView(eventID: id)
