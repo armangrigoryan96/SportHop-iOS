@@ -32,4 +32,20 @@ for test in "$supabase_dir"/tests/*_test.sql; do
   echo "test $(basename "$test")"
   run -f "$test" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
 done
+# SC-06: twenty approvals for one remaining place, in parallel sessions.
+echo "test sc06 concurrent approvals"
+concurrency="$supabase_dir/tests/concurrency"
+run -f "$concurrency/sc06_setup.sql"
+answers="$data_dir/answers"
+for n in $(seq 1 20); do
+  run -v target="race$n@sc06.test" -f "$concurrency/sc06_approve.sql" >"$answers.$n" &
+done
+wait
+full=$(cat "$answers".* | grep -c EVENT_FULL || true)
+accepted=$(cat "$answers".* | grep -c accepted || true)
+if [ "$accepted" != 1 ] || [ "$full" != 19 ]; then
+  echo "FAILED: $accepted accepted, $full EVENT_FULL (want 1 and 19)"; exit 1
+fi
+run -f "$concurrency/sc06_check.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
+
 echo "all database tests passed"

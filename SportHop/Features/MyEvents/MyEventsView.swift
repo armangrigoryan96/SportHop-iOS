@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// For now: the events you host, drafts first. Upcoming / Hosting / Past tabs arrive in SC-07.
+/// For now: your requests and places, then the events you host, drafts first. Upcoming / Hosting /
+/// Past tabs arrive in SC-07.
 struct MyEventsView: View {
     var onDiscover: () -> Void = {}
 
@@ -8,10 +9,16 @@ struct MyEventsView: View {
     @Environment(ProtectedActionGate.self) private var gate
     @Environment(Analytics.self) private var analytics
     @Environment(\.hostEventService) private var service
-    @State private var state: LoadState<[HostEvent]> = .empty
+    @Environment(\.membershipService) private var membershipService
+    @State private var state: LoadState<Lists> = .empty
     /// The sheet's content: a new event (nil inside) or a draft to continue.
     @State private var form: FormTarget?
     @State private var openedEventID: String?
+
+    private struct Lists: Equatable {
+        let joined: [JoinedEvent]
+        let hosted: [HostEvent]
+    }
 
     private struct FormTarget: Identifiable {
         let id = UUID()
@@ -67,11 +74,18 @@ struct MyEventsView: View {
         }
     }
 
-    private func list(_ events: [HostEvent]) -> some View {
-        let drafts = events.filter(\.isDraft)
-        let hosting = events.filter { !$0.isDraft }
+    private func list(_ lists: Lists) -> some View {
+        let drafts = lists.hosted.filter(\.isDraft)
+        let hosting = lists.hosted.filter { !$0.isDraft }
         return ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+                if !lists.joined.isEmpty {
+                    Text("Joining").font(Theme.Fonts.title)
+                    ForEach(lists.joined) { item in
+                        Button { openedEventID = item.id } label: { JoinedEventRow(item: item) }
+                            .buttonStyle(.plain)
+                    }
+                }
                 if !drafts.isEmpty {
                     Text("Drafts").font(Theme.Fonts.title)
                     ForEach(drafts) { event in
@@ -107,10 +121,43 @@ struct MyEventsView: View {
         guard session.isSignedIn else { return state = .empty }
         if case .empty = state { state = .loading }
         do {
-            let events = try await service.hosting()
-            state = events.isEmpty ? .empty : .loaded(events)
+            async let joined = membershipService.joined()
+            let hosted = try await service.hosting()
+            let lists = Lists(joined: try await joined, hosted: hosted)
+            state = lists.joined.isEmpty && lists.hosted.isEmpty ? .empty : .loaded(lists)
         } catch {
             state = .failed(message: "Check your connection and try again.")
+        }
+    }
+}
+
+/// An event you asked to join or are going to, with where your request stands.
+private struct JoinedEventRow: View {
+    let item: JoinedEvent
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.medium) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.tiny) {
+                Text(verbatim: item.event.title).font(Theme.Fonts.headline)
+                EventTimeLabel(start: item.event.startAt, end: item.event.endAt, eventTimeZone: item.event.eventTimeZone)
+                Text(verbatim: item.event.venueName).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textMuted)
+                Label(status, systemImage: item.membershipStatus == .accepted ? "checkmark.circle" : "hourglass")
+                    .font(Theme.Fonts.caption.weight(.semibold))
+                    .foregroundStyle(item.membershipStatus == .accepted ? Theme.Colors.primary : Theme.Colors.textMuted)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(Theme.Colors.textMuted)
+        }
+        .foregroundStyle(Theme.Colors.textPrimary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private var status: LocalizedStringKey {
+        switch item.membershipStatus {
+        case .accepted: "You're going"
+        case .waitlisted: "On the waitlist"
+        default: "Request pending"
         }
     }
 }

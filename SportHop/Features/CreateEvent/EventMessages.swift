@@ -2,8 +2,16 @@ import SwiftUI
 
 /// User-facing texts for the event form's server errors. The server decides; these only explain.
 enum EventMessages {
-    /// One field's code from `field_errors`.
-    static func field(_ code: String?) -> LocalizedStringKey? {
+    /// One field's code from `field_errors`; `field` names the limits where they differ.
+    static func field(_ code: String?, in field: String? = nil) -> LocalizedStringKey? {
+        switch (code, field) {
+        case ("length", "title"): return "Title: 5 to 80 characters."
+        case ("length", "description"): return "Write at least 20 characters."
+        default: return generic(code)
+        }
+    }
+
+    private static func generic(_ code: String?) -> LocalizedStringKey? {
         switch code {
         case nil: nil
         case "required": "This field is required."

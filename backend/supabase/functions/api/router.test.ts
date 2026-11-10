@@ -301,3 +301,29 @@ test("create needs a UUID idempotency key; wrong methods are not found", async (
   assert.equal(bad.status, 400);
   assert.equal(calls.length, 0);
 });
+
+test("joining routes need a session and pass the path and body to the database", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const user = "66666666-7777-4888-8999-aaaaaaaaaaaa";
+  const { backend, calls } = fakeBackend();
+  const routes: [string, string, string?][] = [
+    ["POST", `/v1/events/${id}/requests`, '{"note":"Hi!"}'],
+    ["GET", `/v1/events/${id}/requests`],
+    ["POST", `/v1/events/${id}/members/${user}/decision`, '{"decision":"remove","reason":"No show"}'],
+    ["POST", `/v1/events/${id}/leave`],
+    ["GET", `/v1/events/${id}/payments`],
+    ["PATCH", `/v1/events/${id}/payments/${user}`, '{"status":"participant_reported"}'],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_event_request", { p_event_id: id, p_note: "Hi!" }],
+    ["api_event_requests", { p_event_id: id }],
+    ["api_event_decision", { p_event_id: id, p_user_id: user, p_decision: "remove", p_reason: "No show" }],
+    ["api_event_leave", { p_event_id: id }],
+    ["api_event_payments", { p_event_id: id }],
+    ["api_event_payment_update", { p_event_id: id, p_user_id: user, p_status: "participant_reported" }],
+  ]);
+});

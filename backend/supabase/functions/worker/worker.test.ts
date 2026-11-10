@@ -105,3 +105,15 @@ test("a database failure answers 503 without details", async () => {
   assert.equal(response.status, 503);
   assert.ok(!(await response.text()).includes("password"));
 });
+
+test("housekeeping runs before the outbox is claimed", async () => {
+  const order: string[] = [];
+  const store: OutboxStore = {
+    async claim() { order.push("claim"); return []; },
+    async complete() {},
+    async fail() {},
+    async housekeeping() { order.push("housekeeping"); },
+  };
+  await runOnce(store);
+  assert.deepEqual(order, ["housekeeping", "claim"]);
+});

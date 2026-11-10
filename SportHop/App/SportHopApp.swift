@@ -10,6 +10,7 @@ struct SportHopApp: App {
     @State private var analytics: Analytics
     private let eventService: EventService
     private let hostEventService: HostEventService
+    private let membershipService: MembershipService
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
@@ -21,6 +22,7 @@ struct SportHopApp: App {
         _gate = State(initialValue: ProtectedActionGate(session: session, defaults: .standard))
         eventService = environment.makeEventService(auth: auth)
         hostEventService = environment.makeHostEventService(auth: auth)
+        membershipService = environment.makeMembershipService(auth: auth)
         _analytics = State(initialValue: Analytics(sink: environment.makeAnalyticsSink(tokenProvider: { await auth.accessToken() })))
         GoogleSignInFlow.configure(clientID: environment.googleClientID)
         session.privateData.register("google-sdk", purge: { GoogleSignInFlow.signOut() })
@@ -39,6 +41,7 @@ struct SportHopApp: App {
                 .environment(analytics)
                 .environment(\.eventService, eventService)
                 .environment(\.hostEventService, hostEventService)
+                .environment(\.membershipService, membershipService)
                 .environment(\.locale, language.locale())
                 .onOpenURL { url in
                     _ = GIDSignIn.sharedInstance.handle(url)

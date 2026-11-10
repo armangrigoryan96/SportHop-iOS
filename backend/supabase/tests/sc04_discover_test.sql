@@ -179,7 +179,8 @@ select pg_temp.check(pg_temp.search('{"city": "tbilisi"}') = '', 'a blocked host
 -- Details ------------------------------------------------------------------------------------------
 select pg_temp.act_as(null);
 select pg_temp.check((select d ? 'description' and d->'host' = '{"first_name": "Host"}' and d->'roster' = 'null'
-    and d->'viewer' = '{"action": "sign_in", "membership_status": null}' and d::text not like '%SECRET%'
+    and d->'viewer'->>'action' = 'sign_in' and d->'viewer'->>'membership_status' is null
+    and d->'private' = 'null' and d::text not like '%SECRET%'
     and d::text not like '%' || (select id::text from t where name = 'member') || '%'
     and d::text not like '%' || (select id::text from t where name = 'host') || '%'
   from (select public.api_event_detail((select id from e where name = 'soon'))->'data' d) x),

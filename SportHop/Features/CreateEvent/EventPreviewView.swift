@@ -109,7 +109,10 @@ struct EventPreviewView: View {
             Label {
                 PriceLabel(money: Money(minorUnits: event.priceMinor, currencyCode: event.currency ?? ""))
             } icon: { Image(systemName: "creditcard") }
-            Label(paymentText, systemImage: "banknote")
+            // The price line already says "Free".
+            if let paymentText {
+                Label(paymentText, systemImage: "banknote")
+            }
             Label(bookingText, systemImage: "calendar.badge.checkmark")
             Label("Up to \(event.capacity) players, including the host", systemImage: "person.3")
             if event.waitlistEnabled {
@@ -125,9 +128,9 @@ struct EventPreviewView: View {
         .card()
     }
 
-    private var paymentText: LocalizedStringKey {
+    private var paymentText: LocalizedStringKey? {
         switch event.paymentMode {
-        case .free: "Free"
+        case .free: nil
         case .payAtVenue: "Pay at the venue"
         case .payOrganizer: "Pay the organizer"
         }

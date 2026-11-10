@@ -233,7 +233,7 @@ struct EventFormFields: View {
     }
 
     private func fieldError(_ field: String) -> LocalizedStringKey? {
-        EventMessages.field(fieldErrors[field])
+        EventMessages.field(fieldErrors[field], in: field)
     }
 
     private var startBinding: Binding<Date> {

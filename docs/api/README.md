@@ -93,3 +93,39 @@ Once a participant other than the host is accepted, these fields are locked (409
 `EVENT_LOCKED`): sport, city, venue, start/end, payment mode, price and cancellation terms.
 Capacity can then only grow, and never drops below the accepted count. Editing is refused
 after the start (409 `EVENT_STARTED`).
+
+## Joining, roster and payments — signed in (SC-06)
+
+Every command locks the event row, so concurrent approvals never overbook. Each one is safe to
+retry: there is one membership per event and member, and repeating a command returns the current
+state without a second notification.
+
+- `POST /v1/events/:id/requests` takes `{note}` (≤300) and returns the caller's membership:
+  `pending` while a place remains, `waitlisted` when full and the waitlist is on, otherwise 409
+  `EVENT_FULL`. Refused with 403 `PROFILE_INCOMPLETE` / `ACCOUNT_NOT_ACTIVE`, 409 `IS_HOST`,
+  `EVENT_STARTED`, `EVENT_CANCELLED`, `REQUEST_NOT_ALLOWED` (declined or removed before), 429
+  after 30 a day. A member who left may ask again before the start.
+- `GET /v1/events/:id/requests` (host only) returns `{capacity, participant_count, requests[]}`.
+  Each request has `user_id, status, request_note, requested_at, display_name, photo_id,
+  about_preview, sports, languages`. Pending requests come first, then the waitlist oldest first.
+- `POST /v1/events/:id/members/:user_id/decision` (host only) takes `{decision: accept|decline|remove,
+  reason?}`. `remove` needs a reason (1–200), and only the host ever sees it. `accept` rechecks
+  capacity (409 `EVENT_FULL` with `field_errors.participant_count`/`capacity`), the start time and
+  the member's account.
+- `POST /v1/events/:id/leave` withdraws a pending or waitlisted request, or gives up an accepted
+  place. Payment records are never reset. When a place opens and people are waiting, the host is
+  notified; nobody is admitted automatically.
+- `GET /v1/events/:id/payments`: the host gets every record (`user_id, status, updated_at,
+  updated_by, display_name, photo_id, membership_status`). A participant gets only their own
+  record, and keeps it for 30 days after the event ends, even after leaving.
+- `PATCH /v1/events/:id/payments/:user_id` takes `{status}`. The host may set `unconfirmed` or
+  `host_confirmed`. The participant may set only their own record to `participant_reported`, and
+  409 `PAYMENT_CONFIRMED` stops them overwriting the host's confirmation.
+- `GET /v1/me/events?section=joined` lists upcoming events with `membership_status`:
+  pending/waitlisted before the start, accepted until the end.
+
+`GET /v1/events/:id` now also returns `private` (`payment_instructions`, `external_group_type`,
+`external_group_url`) for the host and accepted members only, plus `viewer.membership_status`,
+`viewer.payment_status` (own) and `viewer.request_count` (host). Open requests turn `expired`
+at the start time. Payment status is coordination only, never bank verification, and attendance
+is a separate field.

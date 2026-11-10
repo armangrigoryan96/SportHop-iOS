@@ -119,6 +119,13 @@ struct EventFormView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        // The number pad has no return key, so every keyboard gets a way to close it.
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("Done") {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
+        }
         ToolbarItem(placement: .cancellationAction) {
             Button("Close") {
                 if isDirty { isConfirmingClose = true } else { finish(.closed) }

@@ -1,8 +1,8 @@
 import Foundation
 
 /// `GET /v1/events/:id`. Guests get the host's first name and counts; signed-in active members
-/// also get the host profile and the accepted roster. Private payment details and chat are
-/// never part of this payload.
+/// also get the host profile and the accepted roster. Payment instructions and the group link
+/// (`private`) come only to the host and accepted members.
 struct EventDetail: Decodable, Equatable, Sendable {
     enum Status: String, Decodable, Sendable {
         case draft, published, completed, cancelled
@@ -74,6 +74,29 @@ struct EventDetail: Decodable, Equatable, Sendable {
 
     struct Viewer: Decodable, Equatable, Sendable {
         let action: Action
+        let membershipStatus: MembershipStatus?
+        /// Own payment status; kept for 30 days after leaving or removal.
+        let paymentStatus: PaymentStatus?
+        /// Open requests; host only.
+        let requestCount: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case action
+            case membershipStatus = "membership_status"
+            case paymentStatus = "payment_status"
+            case requestCount = "request_count"
+        }
+    }
+
+    /// Host and accepted members only.
+    struct PrivateDetails: Decodable, Equatable, Sendable {
+        let paymentInstructions: String
+        let externalGroupURL: URL?
+
+        enum CodingKeys: String, CodingKey {
+            case paymentInstructions = "payment_instructions"
+            case externalGroupURL = "external_group_url"
+        }
     }
 
     let id: String
@@ -105,6 +128,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let host: Host
     /// Nil for guests.
     let roster: [Member]?
+    let privateDetails: PrivateDetails?
     let viewer: Viewer
 
     enum CodingKeys: String, CodingKey {
@@ -126,6 +150,7 @@ struct EventDetail: Decodable, Equatable, Sendable {
         case equipmentNotes = "equipment_notes"
         case cancellationNote = "cancellation_note"
         case cancelReason = "cancel_reason"
+        case privateDetails = "private"
     }
 
     var price: Money { Money(minorUnits: priceMinor, currencyCode: currency) }
@@ -162,3 +187,4 @@ struct MemberProfile: Decodable, Equatable, Sendable {
         case isSelf = "is_self"
     }
 }
+extension EventDetail: Identifiable {}

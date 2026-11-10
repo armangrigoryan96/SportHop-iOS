@@ -170,6 +170,59 @@ async function route(ctx: Context): Promise<Response> {
     return fromRpc(ctx, await ctx.backend.rpc("api_event_cancel", { p_event_id: id, p_reason: reason }, session.token));
   }
 
+  // Joining (SC-06). Each command is safe to retry: memberships and payment records are one row
+  // per event and member, and repeating a decision returns the current state.
+  const requests = path.match(new RegExp(`^/v1/events/(${UUID})/requests$`, "i"));
+  if (requests && (method === "GET" || method === "POST")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    if (method === "GET") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_requests", { p_event_id: requests[1] }, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const note = typeof body.note === "string" ? body.note : null;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_request", { p_event_id: requests[1], p_note: note }, session.token));
+  }
+
+  const decision = path.match(new RegExp(`^/v1/events/(${UUID})/members/(${UUID})/decision$`, "i"));
+  if (decision && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_decision", {
+      p_event_id: decision[1], p_user_id: decision[2],
+      p_decision: typeof body.decision === "string" ? body.decision : null,
+      p_reason: typeof body.reason === "string" ? body.reason : null,
+    }, session.token));
+  }
+
+  const leave = path.match(new RegExp(`^/v1/events/(${UUID})/leave$`, "i"));
+  if (leave && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_leave", { p_event_id: leave[1] }, session.token));
+  }
+
+  const payments = path.match(new RegExp(`^/v1/events/(${UUID})/payments$`, "i"));
+  if (payments && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_payments", { p_event_id: payments[1] }, session.token));
+  }
+
+  const payment = path.match(new RegExp(`^/v1/events/(${UUID})/payments/(${UUID})$`, "i"));
+  if (payment && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_payment_update", {
+      p_event_id: payment[1], p_user_id: payment[2], p_status: typeof body.status === "string" ? body.status : null,
+    }, session.token));
+  }
+
   if (path === "/v1/me/events" && method === "GET") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;

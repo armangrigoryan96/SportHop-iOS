@@ -2,8 +2,7 @@ import MapKit
 import SwiftUI
 
 /// Event details: everything a visitor needs to decide before asking to join, including costs
-/// and cancellation terms. The call to action follows the server's `viewer.action`; joining,
-/// leaving and managing arrive with SC-06/SC-07.
+/// and cancellation terms. The call to action follows the server's `viewer.action`.
 struct EventDetailsView: View {
     let eventID: String
     @Environment(\.eventService) private var service
@@ -14,6 +13,10 @@ struct EventDetailsView: View {
     @State private var editing: HostEvent?
     @State private var isCancelling = false
     @State private var manageError: LocalizedStringKey?
+    @Environment(\.membershipService) private var membershipService
+    @State private var requesting: EventDetail?
+    @State private var leaving: EventDetail?
+    @State private var leaveError: LocalizedStringKey?
 
     var body: some View {
         LoadStateView(
@@ -22,7 +25,9 @@ struct EventDetailsView: View {
             skeleton: { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) },
             empty: { EmptyView() },
             content: { event in
-                EventDetailsContent(event: event, onEdit: { Task { await edit() } }, onCancel: { isCancelling = true })
+                EventDetailsContent(
+                    event: event, onEdit: { Task { await edit() } }, onCancel: { isCancelling = true },
+                    onRequest: { requesting = event }, onLeave: { leaving = event }, onChanged: reload)
             }
         )
         .background(Theme.Colors.background)
@@ -38,6 +43,26 @@ struct EventDetailsView: View {
                 CancelEventView(eventID: eventID, onCancelled: reload)
             }
         }
+        .sheet(item: $requesting) { event in
+            NavigationStack {
+                JoinRequestView(event: event, onDone: reload)
+            }
+        }
+        .confirmationDialog(leaveTitle, isPresented: Binding(
+            get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { event in
+            Button(event.viewer.action == .openChat ? "Leave event" : "Withdraw", role: .destructive) {
+                Task { await leave(event) }
+            }
+            Button("Stay", role: .cancel) {}
+        } message: { event in
+            Text(Self.leaveMessage(event))
+        }
+        .alert(Text("Couldn't leave"), isPresented: Binding(
+            get: { leaveError != nil }, set: { if !$0 { leaveError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(leaveError ?? "")
+        }
         .alert(Text("Couldn't open the editor"), isPresented: Binding(
             get: { manageError != nil }, set: { if !$0 { manageError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -47,6 +72,34 @@ struct EventDetailsView: View {
         .task { await load() }
         .refreshable { await load() }
         .onChange(of: session.isSignedIn) { _, _ in Task { await load() } }
+    }
+
+    private var leaveTitle: LocalizedStringKey {
+        switch leaving?.viewer.action {
+        case .openChat: "Leave this event?"
+        case .waitlisted: "Leave the waitlist?"
+        default: "Withdraw your request?"
+        }
+    }
+
+    /// Leaving never resets a payment: settling up stays between the player and the host.
+    static func leaveMessage(_ event: EventDetail) -> LocalizedStringKey {
+        guard event.viewer.action == .openChat else { return "You can send a new request later if places remain." }
+        if event.viewer.paymentStatus == .hostConfirmed {
+            // swiftlint:disable:next line_length
+            return "The host confirmed your payment. Any refund is between you and the host. You'll lose access to the chat and payment details."
+        }
+        return "Your place goes to someone else. You'll lose access to the chat and payment details."
+    }
+
+    /// Takes the event from the dialog: closing the dialog has already cleared `leaving`.
+    private func leave(_ event: EventDetail) async {
+        do {
+            _ = try await membershipService.leave(eventID: event.id)
+        } catch {
+            leaveError = MembershipMessages.command(error)
+        }
+        await load()
     }
 
     private func reload() {
@@ -76,6 +129,9 @@ private struct EventDetailsContent: View {
     let event: EventDetail
     let onEdit: () -> Void
     let onCancel: () -> Void
+    let onRequest: () -> Void
+    let onLeave: () -> Void
+    let onChanged: () -> Void
     @Environment(ConfigStore.self) private var configStore
     @Environment(AuthSession.self) private var session
     @Environment(\.locale) private var locale
@@ -98,6 +154,7 @@ private struct EventDetailsContent: View {
                 }
 
                 hostRow
+                MemberPrivateSection(event: event, onChanged: onChanged)
                 venue
                 costs
                 section("About") { TranslatableText(text: event.description) }
@@ -114,7 +171,7 @@ private struct EventDetailsContent: View {
             .padding(Theme.Spacing.medium)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel)
+            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel, onRequest: onRequest, onLeave: onLeave)
         }
     }
 
@@ -236,6 +293,9 @@ private struct EventDetailsContent: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 Text(event.spotsLeft > 0 ? "\(event.participantCount) of \(event.capacity) places taken" : "Full")
                     .font(Theme.Fonts.body)
+                if event.viewer.action == .manage {
+                    manageLink
+                }
                 if let roster = event.roster {
                     ForEach(roster) { member in
                         NavigationLink { MemberProfileView(userID: member.userID) } label: {
@@ -261,6 +321,29 @@ private struct EventDetailsContent: View {
                 }
             }
         }
+    }
+
+    /// The host's way to requests, the roster and payments.
+    private var manageLink: some View {
+        NavigationLink { ManageMembersView(event: event, onChanged: onChanged) } label: {
+            HStack {
+                Label("Requests and players", systemImage: "person.2")
+                Spacer(minLength: 0)
+                if let count = event.viewer.requestCount, count > 0 {
+                    Text(verbatim: "\(count)")
+                        .font(Theme.Fonts.caption.weight(.semibold))
+                        .foregroundStyle(Theme.Colors.onPrimary)
+                        .padding(.horizontal, Theme.Spacing.small)
+                        .padding(.vertical, Theme.Spacing.tiny)
+                        .background(Theme.Colors.primary, in: Capsule())
+                        .accessibilityLabel(Text("\(count) open requests"))
+                }
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+            .frame(minHeight: Theme.minTapTarget)
+        }
+        .buttonStyle(.secondary)
     }
 
     private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {

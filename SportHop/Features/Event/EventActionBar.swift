@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Bottom call to action, one per server `viewer.action`. Sign-in, profile completion and the
-/// host's edit/cancel work now; join, leave and chat commands arrive with SC-06–SC-08, so those
-/// buttons show the right state but stay disabled until then.
+/// Bottom call to action, one per server `viewer.action`. Chat arrives with SC-08, so its button
+/// shows but stays disabled until then.
 struct EventActionBar: View {
     let event: EventDetail
     var onEdit: () -> Void = {}
     var onCancel: () -> Void = {}
+    var onRequest: () -> Void = {}
+    var onLeave: () -> Void = {}
     @Environment(ProtectedActionGate.self) private var gate
 
     var body: some View {
@@ -26,13 +27,12 @@ struct EventActionBar: View {
                     .disabled(primary.action == nil)
             }
             if let secondary {
-                Button(secondary, action: {})
+                Button(secondary, role: .destructive, action: onLeave)
                     .buttonStyle(.secondary)
                     .frame(maxWidth: .infinity)
-                    .disabled(true)
             }
-            if primary?.action == nil && (primary != nil || secondary != nil) {
-                Text("Joining and leaving open in the next update.")
+            if event.viewer.action == .openChat {
+                Text("Chat opens in the next update.")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.textMuted)
             }
@@ -63,7 +63,7 @@ struct EventActionBar: View {
 
     private struct Primary {
         let title: LocalizedStringKey
-        /// Nil until the command exists (SC-06+).
+        /// Nil until the command exists (chat, SC-08).
         let action: (() -> Void)?
     }
 
@@ -71,8 +71,8 @@ struct EventActionBar: View {
         switch event.viewer.action {
         case .signIn: Primary(title: "Sign in to request", action: requestThroughGate)
         case .completeProfile: Primary(title: "Complete profile", action: requestThroughGate)
-        case .request: Primary(title: "Request to join", action: nil)
-        case .joinWaitlist: Primary(title: "Join waitlist", action: nil)
+        case .request: Primary(title: "Request to join", action: onRequest)
+        case .joinWaitlist: Primary(title: "Join waitlist", action: onRequest)
         case .openChat: Primary(title: "Open chat", action: nil)
         case .manage: nil
         case .pending, .waitlisted, .full, .started, .ended, .cancelled, .unavailable: nil
