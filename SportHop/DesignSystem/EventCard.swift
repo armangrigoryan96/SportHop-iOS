@@ -1,16 +1,20 @@
 import SwiftUI
 
-/// Data the event preview card needs. Mapped from the API event DTO in SC-04.
+/// Data the event preview card needs, mapped from `EventSummary`.
 struct EventCardModel {
     let title: String
+    let sportName: String
     let start: Date
     let end: Date
     let timeZone: TimeZone
     let area: String
     let isBeginnerFriendly: Bool
     let price: Money
-    /// Accepted members shown to signed-in users; empty for guests.
+    /// Signed-in members see who's going; guests see a count only.
+    let showsMembers: Bool
+    /// Accepted members with an approved photo; empty for guests.
     let avatars: [AvatarItem]
+    let participantCount: Int
     let spotsLeft: Int
 }
 
@@ -18,6 +22,7 @@ struct EventCardModel {
 struct EventCard: View {
     let model: EventCardModel
     let onView: () -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small + Theme.Spacing.tiny) {
@@ -31,11 +36,16 @@ struct EventCard: View {
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(Theme.Colors.textMuted)
 
-            HStack(spacing: Theme.Spacing.small) {
+            FlowLayout(spacing: Theme.Spacing.small) {
+                TagLabel(verbatim: model.sportName)
                 if model.isBeginnerFriendly {
                     TagLabel(title: "Beginner-friendly")
                 }
-                TagLabel(title: model.price.isFree ? "Free" : "Paid")
+                if let price = PriceFormatter.string(for: model.price, locale: locale) {
+                    TagLabel(verbatim: price)
+                } else {
+                    TagLabel(title: "Free")
+                }
             }
 
             // Side by side when it fits; stacked for long translations or large text.
@@ -56,13 +66,26 @@ struct EventCard: View {
 
     private var occupancy: some View {
         HStack(spacing: Theme.Spacing.small + Theme.Spacing.tiny) {
-            if !model.avatars.isEmpty {
+            if model.showsMembers && !model.avatars.isEmpty {
                 AvatarStack(avatars: model.avatars, size: 40)
             }
-            Text("\(model.spotsLeft) spots left")
+            VStack(alignment: .leading, spacing: 0) {
+                if !model.showsMembers {
+                    Text("\(model.participantCount) going")
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.textMuted)
+                }
+                Group {
+                    if model.spotsLeft > 0 {
+                        Text("\(model.spotsLeft) spots left")
+                    } else {
+                        Text("Full")
+                    }
+                }
                 .font(Theme.Fonts.body)
                 .foregroundStyle(Theme.Colors.textPrimary)
-                .fixedSize()
+            }
+            .fixedSize()
         }
     }
 
@@ -86,13 +109,16 @@ extension EventCardModel {
     /// Illustrative sample for previews only — never seeded as a real event.
     static let preview = EventCardModel(
         title: "Casual tennis & new friends",
+        sportName: "Tennis",
         start: Date().addingTimeInterval(3 * 86_400),
         end: Date().addingTimeInterval(3 * 86_400 + 5_400),
         timeZone: TimeZone(identifier: "Asia/Tbilisi")!,
         area: "Vake",
         isBeginnerFriendly: true,
         price: Money(minorUnits: 2_000, currencyCode: "GEL"),
+        showsMembers: true,
         avatars: [AvatarItem(id: "1", initials: "N"), AvatarItem(id: "2", initials: "D")],
+        participantCount: 2,
         spotsLeft: 2
     )
 }

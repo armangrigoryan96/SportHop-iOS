@@ -18,6 +18,24 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "comment": "Location permission prompt (Near me in Discover)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find games near you. Your location is used only for that search and isn't shared."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы найти игры рядом с вами. Местоположение используется только для этого поиска и никому не передаётся."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

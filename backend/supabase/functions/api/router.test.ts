@@ -219,3 +219,39 @@ test("delete and reorder call the database and remove the deleted file", async (
   assert.deepEqual(removed, ["u1/p.jpg"]);
   assert.deepEqual(calls.at(-1), { fn: "api_photos_reorder", args: { p_photo_ids: [PHOTO] }, token: "good" });
 });
+
+test("event search works for guests, passes typed filters and keeps next_cursor", async () => {
+  const { backend, calls } = fakeBackend({ api_events_search: { data: [], next_cursor: "abc" } as RpcResult });
+  const { status, body } = await send(backend, request("GET",
+    "/v1/events?city=tbilisi&from=2026-11-10&to=2026-11-16&sport=football,tennis&beginner=true&available=false" +
+    "&price=free&language=en&bbox=41.6,44.7,41.8,44.9&view=map"));
+  assert.equal(status, 200);
+  assert.deepEqual(body, { data: [], next_cursor: "abc" });
+  assert.equal(calls[0].token, null);
+  assert.deepEqual(calls[0].args.p, {
+    city: "tbilisi", from: "2026-11-10", to: "2026-11-16", sports: ["football", "tennis"], language: "en",
+    price: "free", view: "map", beginner: true, available: false,
+    bbox: { min_lat: 41.6, min_lng: 44.7, max_lat: 41.8, max_lng: 44.9 },
+  });
+});
+
+test("event search rejects malformed filters before the database", async () => {
+  const { backend, calls } = fakeBackend();
+  const { status, body } = await send(backend, request("GET",
+    "/v1/events?city=tbilisi&from=2026-02-31&beginner=yes&bbox=1,2,3&lat=41.7&radius_km=2.5"));
+  assert.equal(status, 400);
+  assert.deepEqual(body.error.field_errors, {
+    from: "not_a_date", beginner: "not_a_boolean", bbox: "invalid", near: "lat_lng_radius_required",
+  });
+  assert.equal(calls.length, 0);
+});
+
+test("event details pass the session when present and reject a bad token", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend();
+  assert.equal((await send(backend, request("GET", `/v1/events/${id}`))).status, 200);
+  assert.equal((await send(backend, request("GET", `/v1/events/${id}`, { token: "good" }))).status, 200);
+  assert.equal((await send(backend, request("GET", `/v1/events/${id}`, { token: "expired" }))).status, 401);
+  assert.equal((await send(backend, request("GET", "/v1/events/not-a-uuid"))).status, 404);
+  assert.deepEqual(calls.map((c) => [c.args.p_event_id, c.token]), [[id, null], [id, "good"]]);
+});

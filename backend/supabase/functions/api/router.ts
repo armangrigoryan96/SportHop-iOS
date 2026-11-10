@@ -101,6 +101,26 @@ async function route(ctx: Context): Promise<Response> {
     return fromRpc(ctx, await ctx.backend.rpc("api_profile", { p_profile_id: profile[1] }, session.token));
   }
 
+  // Guests may browse; a token, if sent, must be valid (members also get avatars and rosters).
+  if (path === "/v1/events" && method === "GET") {
+    const session = await optionalSession(ctx);
+    if (session instanceof Response) return session;
+    const query = parseEventQuery(new URL(request.url).searchParams);
+    if ("field_errors" in query) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid filters", field_errors: query.field_errors });
+    }
+    const result = await ctx.backend.rpc("api_events_search", { p: query.p }, session?.token ?? null);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  const event = path.match(new RegExp(`^/v1/events/(${UUID})$`, "i"));
+  if (event && method === "GET") {
+    const session = await optionalSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_detail", { p_event_id: event[1] }, session?.token ?? null));
+  }
+
   if (path === "/v1/me/photos/upload-intent" && method === "POST") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
@@ -207,6 +227,72 @@ async function removeQuietly(ctx: Context, keys: string[] | undefined) {
   } catch {
     // ignore
   }
+}
+
+/**
+ * Turns `GET /v1/events` query parameters into typed JSON for `api_events_search`. Only types are
+ * checked here; ranges and allowed values are the database function's job.
+ *
+ * city, from, to (YYYY-MM-DD), sport (comma list), language, beginner, price, available,
+ * bbox=min_lat,min_lng,max_lat,max_lng, lat+lng+radius_km, view (list|map), cursor, limit.
+ */
+export function parseEventQuery(params: URLSearchParams): { p: Record<string, unknown> } | { field_errors: Record<string, string> } {
+  const p: Record<string, unknown> = {};
+  const errors: Record<string, string> = {};
+  const text = (name: string) => params.get(name)?.trim() || undefined;
+  const number = (name: string) => {
+    const value = text(name);
+    if (value === undefined) return undefined;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) errors[name] = "not_a_number";
+    return parsed;
+  };
+  const flag = (name: string) => {
+    const value = text(name);
+    if (value === undefined) return;
+    if (value === "true" || value === "false") p[name] = value === "true";
+    else errors[name] = "not_a_boolean";
+  };
+
+  p.city = text("city") ?? null;
+  for (const name of ["from", "to"]) {
+    const value = text(name);
+    if (value === undefined) continue;
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      errors[name] = "not_a_date";
+    } else {
+      p[name] = value;
+    }
+  }
+  const sports = text("sport");
+  if (sports) p.sports = sports.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const name of ["language", "price", "view", "cursor"]) {
+    const value = text(name);
+    if (value !== undefined) p[name] = value;
+  }
+  flag("beginner");
+  flag("available");
+  const limit = number("limit");
+  if (limit !== undefined) {
+    if (Number.isInteger(limit)) p.limit = limit;
+    else errors.limit = "not_an_integer";
+  }
+
+  const bbox = text("bbox");
+  if (bbox !== undefined) {
+    const parts = bbox.split(",").map(Number);
+    if (parts.length !== 4 || !parts.every(Number.isFinite)) errors.bbox = "invalid";
+    else p.bbox = { min_lat: parts[0], min_lng: parts[1], max_lat: parts[2], max_lng: parts[3] };
+  }
+  const lat = number("lat"), lng = number("lng"), radius = number("radius_km");
+  if (lat !== undefined || lng !== undefined || radius !== undefined) {
+    if (lat === undefined || lng === undefined || radius === undefined) errors.near = "lat_lng_radius_required";
+    else if (!Number.isInteger(radius)) errors.radius_km = "not_an_integer";
+    else p.near = { lat, lng, radius_km: radius };
+  }
+
+  return Object.keys(errors).length ? { field_errors: errors } : { p };
 }
 
 /** Latest authentication time (seconds) from the Supabase JWT `amr` claim. */

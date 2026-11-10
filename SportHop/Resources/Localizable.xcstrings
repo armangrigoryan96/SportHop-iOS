@@ -63,6 +63,78 @@
         }
       }
     },
+    "%lld going": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld going"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld going"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld участник"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld участника"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld участников"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld участника"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld km": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld км"
+          }
+        }
+      }
+    },
+    "%lld of %lld places taken": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Занято %lld из %lld мест"
+          }
+        }
+      }
+    },
     "%lld spots left": {
       "localizations": {
         "en": {
@@ -121,6 +193,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Модератор проверяет новые фото, прежде чем вы сможете присоединяться к событиям или проводить их. Мы сообщим, когда фото одобрят."
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Описание"
           }
         }
       }
@@ -235,12 +317,42 @@
         }
       }
     },
+    "Any": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Любая"
+          }
+        }
+      }
+    },
+    "Any language": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Любой"
+          }
+        }
+      }
+    },
     "Apple": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Apple"
+          }
+        }
+      }
+    },
+    "Apply": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить"
           }
         }
       }
@@ -295,6 +407,16 @@
         }
       }
     },
+    "Beginner-friendly only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только для новичков"
+          }
+        }
+      }
+    },
     "Browse freely as a guest. Hosting, joining and chat need an account.": {
       "localizations": {
         "ru": {
@@ -311,6 +433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отмена"
+          }
+        }
+      }
+    },
+    "Cancellation terms": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия отмены"
           }
         }
       }
@@ -345,12 +477,52 @@
         }
       }
     },
+    "Choose dates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать даты"
+          }
+        }
+      }
+    },
     "Choose from library": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать из галереи"
+          }
+        }
+      }
+    },
+    "City": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Город"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить"
+          }
+        }
+      }
+    },
+    "Clear filters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить фильтры"
           }
         }
       }
@@ -381,6 +553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Правила сообщества"
+          }
+        }
+      }
+    },
+    "Complete profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнить профиль"
           }
         }
       }
@@ -435,6 +617,36 @@
         }
       }
     },
+    "Cost": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стоимость"
+          }
+        }
+      }
+    },
+    "Couldn't get your location. Showing the whole city.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось определить местоположение. Показан весь город."
+          }
+        }
+      }
+    },
+    "Couldn't load games.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить игры."
+          }
+        }
+      }
+    },
     "Couldn't load the terms. Check your connection and try again.": {
       "localizations": {
         "ru": {
@@ -445,12 +657,32 @@
         }
       }
     },
+    "Couldn't translate. Try again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось перевести. Ещё раз"
+          }
+        }
+      }
+    },
     "Countries I've played in": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Страны, где я играл(а)"
+          }
+        }
+      }
+    },
+    "Countries played in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Где играл(а)"
           }
         }
       }
@@ -471,6 +703,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Дата рождения"
+          }
+        }
+      }
+    },
+    "Dates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Даты"
           }
         }
       }
@@ -511,6 +753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Имя"
+          }
+        }
+      }
+    },
+    "Distance from me": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расстояние от меня"
           }
         }
       }
@@ -575,12 +827,82 @@
         }
       }
     },
+    "Event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие"
+          }
+        }
+      }
+    },
+    "Event cancelled": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие отменено"
+          }
+        }
+      }
+    },
     "Event chat opens after the host accepts your request.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Чат события откроется, когда организатор примет вашу заявку."
+          }
+        }
+      }
+    },
+    "Event ended": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие закончилось"
+          }
+        }
+      }
+    },
+    "Event language": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык события"
+          }
+        }
+      }
+    },
+    "Event languages": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Языки события"
+          }
+        }
+      }
+    },
+    "Filters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтры"
+          }
+        }
+      }
+    },
+    "Filters · %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтры · %lld"
           }
         }
       }
@@ -615,6 +937,16 @@
         }
       }
     },
+    "Finish your profile to view members.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполните профиль, чтобы смотреть участников."
+          }
+        }
+      }
+    },
     "Football": {
       "localizations": {
         "ru": {
@@ -645,6 +977,26 @@
         }
       }
     },
+    "From": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С"
+          }
+        }
+      }
+    },
+    "Full": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мест нет"
+          }
+        }
+      }
+    },
     "Google": {
       "localizations": {
         "ru": {
@@ -661,6 +1013,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Домашний город"
+          }
+        }
+      }
+    },
+    "Host": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор"
+          }
+        }
+      }
+    },
+    "Host says venue is reserved.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор говорит, что площадка забронирована."
           }
         }
       }
@@ -705,6 +1077,36 @@
         }
       }
     },
+    "In the map area": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В области карты"
+          }
+        }
+      }
+    },
+    "Join waitlist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В лист ожидания"
+          }
+        }
+      }
+    },
+    "Joining and leaving open in the next update.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись и выход появятся в следующем обновлении."
+          }
+        }
+      }
+    },
     "Language": {
       "localizations": {
         "ru": {
@@ -735,6 +1137,26 @@
         }
       }
     },
+    "Leave event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покинуть событие"
+          }
+        }
+      }
+    },
+    "Leave waitlist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти из листа ожидания"
+          }
+        }
+      }
+    },
     "Link": {
       "localizations": {
         "ru": {
@@ -745,12 +1167,32 @@
         }
       }
     },
+    "List": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список"
+          }
+        }
+      }
+    },
     "Loading": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Загрузка"
+          }
+        }
+      }
+    },
+    "Location is off, so results cover the whole city. You can allow it in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Геолокация выключена, поэтому показан весь город. Её можно включить в Настройках."
           }
         }
       }
@@ -775,6 +1217,36 @@
         }
       }
     },
+    "Manage event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управлять событием"
+          }
+        }
+      }
+    },
+    "Map": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта"
+          }
+        }
+      }
+    },
+    "Map of games": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта игр"
+          }
+        }
+      }
+    },
     "Meet at public venues": {
       "localizations": {
         "ru": {
@@ -795,6 +1267,16 @@
         }
       }
     },
+    "Near me": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рядом со мной"
+          }
+        }
+      }
+    },
     "Neighborhood (optional)": {
       "localizations": {
         "ru": {
@@ -811,6 +1293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новое событие"
+          }
+        }
+      }
+    },
+    "Next 7 days.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ближайшие 7 дней."
           }
         }
       }
@@ -895,12 +1387,62 @@
         }
       }
     },
+    "Only with places left": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только со свободными местами"
+          }
+        }
+      }
+    },
+    "Open chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть чат"
+          }
+        }
+      }
+    },
+    "Open in Maps": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в Картах"
+          }
+        }
+      }
+    },
     "Paid": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Платно"
+          }
+        }
+      }
+    },
+    "Pay at the venue.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оплата на месте."
+          }
+        }
+      }
+    },
+    "Pay the host directly. Payment details are shared with accepted players.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оплата организатору напрямую. Реквизиты увидят принятые участники."
           }
         }
       }
@@ -941,6 +1483,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ознакомьтесь с ними и примите, чтобы продолжить пользоваться SportHop."
+          }
+        }
+      }
+    },
+    "Price": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цена"
           }
         }
       }
@@ -1025,6 +1577,16 @@
         }
       }
     },
+    "Request pending": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заявка на рассмотрении"
+          }
+        }
+      }
+    },
     "Request to join": {
       "localizations": {
         "ru": {
@@ -1065,6 +1627,26 @@
         }
       }
     },
+    "Search this area": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Искать в этой области"
+          }
+        }
+      }
+    },
+    "Self-reported by the member.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Со слов участника."
+          }
+        }
+      }
+    },
     "Send code": {
       "localizations": {
         "ru": {
@@ -1095,6 +1677,16 @@
         }
       }
     },
+    "Show list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать список"
+          }
+        }
+      }
+    },
     "Show on my profile": {
       "localizations": {
         "ru": {
@@ -1105,12 +1697,42 @@
         }
       }
     },
+    "Show translation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать перевод"
+          }
+        }
+      }
+    },
     "Show up, or cancel early if you can't": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Приходите или заранее отменяйте участие"
+          }
+        }
+      }
+    },
+    "Showing the first 200 games. Zoom in to see everything in this area.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показаны первые 200 игр. Приблизьте карту, чтобы увидеть все в этой области."
+          }
+        }
+      }
+    },
+    "Shows the whole city again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снова показывает весь город"
           }
         }
       }
@@ -1141,6 +1763,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Войдите, чтобы создать профиль"
+          }
+        }
+      }
+    },
+    "Sign in to request": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войти, чтобы подать заявку"
+          }
+        }
+      }
+    },
+    "Sign in to see who's going.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войдите, чтобы увидеть участников."
           }
         }
       }
@@ -1215,6 +1857,16 @@
         }
       }
     },
+    "SportHop doesn't take payments. Players and hosts settle costs between themselves.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SportHop не принимает платежи. Участники и организатор рассчитываются между собой."
+          }
+        }
+      }
+    },
     "SportHop is for adults": {
       "localizations": {
         "ru": {
@@ -1271,6 +1923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сделать фото"
+          }
+        }
+      }
+    },
+    "Tap a pin to see the game.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите на метку, чтобы открыть игру."
           }
         }
       }
@@ -1355,12 +2017,32 @@
         }
       }
     },
+    "The map isn't available right now. The list shows the same games.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта сейчас недоступна. В списке те же игры."
+          }
+        }
+      }
+    },
     "The terms have just been updated. Please review them again.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Условия только что обновились. Ознакомьтесь с ними ещё раз."
+          }
+        }
+      }
+    },
+    "The venue isn't reserved yet.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Площадка пока не забронирована."
           }
         }
       }
@@ -1381,6 +2063,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Срок действия кода истёк. Запросите новый."
+          }
+        }
+      }
+    },
+    "This event has started": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие уже началось"
+          }
+        }
+      }
+    },
+    "This event isn't available. It may have been removed or hidden.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это событие недоступно. Возможно, его удалили или скрыли."
           }
         }
       }
@@ -1435,6 +2137,16 @@
         }
       }
     },
+    "This profile isn't available.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот профиль недоступен."
+          }
+        }
+      }
+    },
     "This sign-in method isn't available right now.": {
       "localizations": {
         "ru": {
@@ -1451,6 +2163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Название"
+          }
+        }
+      }
+    },
+    "To": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По"
           }
         }
       }
@@ -1505,12 +2227,42 @@
         }
       }
     },
+    "Translated · Show original": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переведено · Показать оригинал"
+          }
+        }
+      }
+    },
+    "Translating…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевожу…"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Try more dates or other sports, or create your own event.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширьте даты или выберите другие виды спорта — или создайте своё событие."
           }
         }
       }
@@ -1577,6 +2329,16 @@
         }
       }
     },
+    "Up to 90 days.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До 90 дней."
+          }
+        }
+      }
+    },
     "Use 2–40 characters": {
       "localizations": {
         "ru": {
@@ -1593,6 +2355,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Использовать другой email"
+          }
+        }
+      }
+    },
+    "Uses your location once, for this search only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Местоположение берётся один раз и только для этого поиска."
+          }
+        }
+      }
+    },
+    "Venue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
           }
         }
       }
@@ -1637,6 +2429,36 @@
         }
       }
     },
+    "What to bring": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что взять с собой"
+          }
+        }
+      }
+    },
+    "Who's going": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто идёт"
+          }
+        }
+      }
+    },
+    "Whole city": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Весь город"
+          }
+        }
+      }
+    },
     "Withdraw request": {
       "localizations": {
         "ru": {
@@ -1647,12 +2469,32 @@
         }
       }
     },
+    "Within %lld km of you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В радиусе %lld км от вас"
+          }
+        }
+      }
+    },
     "You can't remove your only way to sign in.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Нельзя удалить единственный способ входа."
+          }
+        }
+      }
+    },
+    "You can't request this event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подать заявку на это событие нельзя"
           }
         }
       }
@@ -1683,6 +2525,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нет подключения. Показаны сохранённые данные."
+          }
+        }
+      }
+    },
+    "You're on the waitlist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы в листе ожидания"
           }
         }
       }

@@ -56,7 +56,7 @@ select pg_temp.check(
   (select array_agg(p.proname::text order by p.proname)
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE'))
-  = array['api_config', 'api_event_summary', 'api_record_analytics'],
+  = array['api_config', 'api_event_detail', 'api_event_summary', 'api_events_search', 'api_record_analytics'],
   'guests can call only the allowlisted functions');
 select pg_temp.check(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -64,7 +64,10 @@ select pg_temp.check(
      and (has_function_privilege('anon', p.oid, 'EXECUTE')
        or has_function_privilege('authenticated', p.oid, 'EXECUTE'))) = 0,
   'authorization helpers are not callable by clients');
-select pg_temp.check((select count(*) from events) = 0 and (select count(*) from venues) = 0,
+-- Dev may hold demo events from scripts/seed-dev-events.sql; migrations themselves seed none.
+select pg_temp.check((select count(*) from events where host_id not in (
+    select id from auth.users where email like '%@demo.sporthop.test')) = 0
+  and (select count(*) from venues) = 0,
   'no events or venues are seeded');
 select pg_temp.check(
   (select count(*) from pg_indexes where schemaname = 'public'
