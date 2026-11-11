@@ -112,6 +112,11 @@ struct ConversationView: View {
                 await model.handle(signal)
             }
         }
+        // Its pushes don't show as banners while it is on screen.
+        .onAppear { NotificationRouter.shared.openChatEventID = eventID }
+        .onDisappear {
+            if NotificationRouter.shared.openChatEventID == eventID { NotificationRouter.shared.openChatEventID = nil }
+        }
         // Signing out or switching accounts leaves nothing of this chat on screen.
         .onChange(of: session.userID) { _, _ in model?.becomeUnavailable() }
         .onChange(of: scenePhase) { _, phase in

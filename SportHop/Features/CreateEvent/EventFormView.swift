@@ -13,6 +13,7 @@ enum EventFormResult: Equatable {
 /// (times against its own clock, limits, locked fields); the form only helps get them right.
 struct EventFormView: View {
     @Environment(\.hostEventService) private var service
+    @Environment(PushRegistrar.self) private var registrar
     @Environment(ConfigStore.self) private var configStore
     @Environment(AuthSession.self) private var session
     @Environment(\.locale) private var locale
@@ -212,6 +213,8 @@ struct EventFormView: View {
         do {
             let published = try await service.publish(id: event.id, expectedVersion: event.version)
             finish(.published(eventID: published.id))
+            // After the first publication the host starts getting requests (SC-09).
+            Task { await registrar.askAfterFirstAction() }
             return nil
         } catch APIError.validation(_, let fields) {
             // Back to the form, where the fields are marked.

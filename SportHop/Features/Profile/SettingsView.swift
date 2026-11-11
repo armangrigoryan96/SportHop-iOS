@@ -5,16 +5,13 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AuthSession.self) private var session
     @Environment(ConfigStore.self) private var configStore
-    @Environment(\.openURL) private var openURL
     @State private var isSigningOut = false
 
     var body: some View {
         List {
             Section {
                 LanguagePicker()
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                } label: {
+                NavigationLink { NotificationSettingsView() } label: {
                     Label("Notifications", systemImage: "bell")
                 }
             }

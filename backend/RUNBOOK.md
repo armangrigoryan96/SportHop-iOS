@@ -68,6 +68,19 @@ Stop it with `select cron.unschedule('outbox-worker');`. To check the backlog:
 `select state, count(*), min(due_at) from public.outbox group by state;`. Rows in `failed` need a
 person: fix the cause, then set them back to `pending`.
 
+## Push notifications (APNs)
+
+The worker sends pushes only when these secrets exist; without them it skips the push and the
+inbox still works. They come from the paid Apple team (Keys → Apple Push Notifications service):
+
+```
+supabase secrets set APNS_KEY_ID=<key id> APNS_TEAM_ID=<team id> APNS_BUNDLE_ID=com.sporthop.app \
+  APNS_ENVIRONMENT=sandbox APNS_PRIVATE_KEY="$(cat AuthKey_<key id>.p8)"
+```
+
+`sandbox` for builds installed from Xcode, `production` for TestFlight and the App Store. The app
+also needs the Push Notifications capability (`aps-environment` entitlement) on that team.
+
 ## Roll back
 
 Each reversible migration has a script in `backend/supabase/rollback/`. Run them newest first, then

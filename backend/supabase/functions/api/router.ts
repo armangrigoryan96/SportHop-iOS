@@ -403,6 +403,52 @@ async function route(ctx: Context): Promise<Response> {
     return json(ctx, 200, { data: { id: photoView[1], url, expires_at: expiresAt } });
   }
 
+  // Notifications (SC-09). The inbox is the record; pushes are best-effort on top of it.
+  if (path === "/v1/me/devices" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const text = (name: string) => (typeof body[name] === "string" ? body[name] : null);
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_register_device", {
+      p_installation_id: text("installation_id"), p_platform: text("platform"), p_token: text("token"),
+    }, session.token));
+  }
+
+  if (path === "/v1/me/notifications" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const result = await ctx.backend.rpc("api_me_notifications", {
+      p_cursor: new URL(request.url).searchParams.get("cursor"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  if (path === "/v1/me/notifications/read" && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const ids = body.ids;
+    if (ids !== undefined && ids !== null
+        && !(Array.isArray(ids) && ids.every((id) => typeof id === "string" && new RegExp(`^${UUID}$`, "i").test(id)))) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "ids must be a list of UUIDs", field_errors: { ids: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_notifications_read", { p_ids: ids ?? null }, session.token));
+  }
+
+  if (path === "/v1/me/notification-settings" && (method === "GET" || method === "PATCH")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    if (method === "GET") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_me_notification_settings", {}, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_update_notification_settings", { payload: body }, session.token));
+  }
+
   const device = path.match(/^\/v1\/me\/devices\/([0-9A-Za-z-]{8,64})$/);
   if (device && method === "DELETE") {
     const session = await requireSession(ctx);

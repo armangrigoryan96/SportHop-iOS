@@ -12,6 +12,7 @@ struct DiscoverView: View {
     @State private var isCreatingEvent = false
     @State private var isShowingFilters = false
     @State private var openedEventID: String?
+    @State private var isShowingInbox = false
 
     var body: some View {
         Group {
@@ -26,6 +27,11 @@ struct DiscoverView: View {
         .navigationTitle("Discover")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if session.isSignedIn {
+                ToolbarItem(placement: .topBarLeading) {
+                    InboxBellButton { isShowingInbox = true }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button(action: createEvent) {
                     Label("Create event", systemImage: "plus")
@@ -48,6 +54,9 @@ struct DiscoverView: View {
         }
         .navigationDestination(item: $openedEventID) { id in
             EventDetailsView(eventID: id)
+        }
+        .navigationDestination(isPresented: $isShowingInbox) {
+            InboxView()
         }
         .task {
             if model == nil {
@@ -323,6 +332,9 @@ private struct DiscoverContent: View {
         .environment(ProtectedActionGate(session: session))
         .environment(store)
         .environment(Analytics(sink: LoggingAnalyticsSink()))
+        .environment(InboxStore(service: UnconfiguredNotificationService()))
+        .environment(PushRegistrar.shared)
+        .environment(NotificationRouter.shared)
         .task { await store.load() }
 }
 #endif

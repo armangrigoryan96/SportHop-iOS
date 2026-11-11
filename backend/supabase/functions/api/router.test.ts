@@ -393,3 +393,40 @@ test("chat routes reject bad cursors, client IDs and settings before the databas
   }
   assert.equal(calls.length, 0);
 });
+
+test("notification routes need a session and pass the body and cursor to the database", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend({
+    api_me_notifications: { data: [], next_cursor: "abc", unread_count: 3 } as RpcResult,
+  });
+  const routes: [string, string, string?][] = [
+    ["POST", "/v1/me/devices", '{"installation_id":"install-1","platform":"ios","token":"t0k"}'],
+    ["GET", "/v1/me/notifications?cursor=abc"],
+    ["PATCH", "/v1/me/notifications/read", `{"ids":["${id}"]}`],
+    ["PATCH", "/v1/me/notifications/read", "{}"],
+    ["GET", "/v1/me/notification-settings"],
+    ["PATCH", "/v1/me/notification-settings", '{"reminders":false}'],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
+    ["api_me_register_device", { p_installation_id: "install-1", p_platform: "ios", p_token: "t0k" }, "good"],
+    ["api_me_notifications", { p_cursor: "abc" }, "good"],
+    ["api_me_notifications_read", { p_ids: [id] }, "good"],
+    ["api_me_notifications_read", { p_ids: null }, "good"],
+    ["api_me_notification_settings", {}, "good"],
+    ["api_me_update_notification_settings", { payload: { reminders: false } }, "good"],
+  ]);
+  const page = await send(backend, request("GET", "/v1/me/notifications", { token: "good" }));
+  assert.deepEqual(page.body, { data: [], next_cursor: "abc", unread_count: 3 });
+});
+
+test("marking read rejects ids that are not UUIDs before the database", async () => {
+  const { backend, calls } = fakeBackend();
+  for (const body of ['{"ids":"all"}', '{"ids":["nope"]}', '{"ids":[1]}']) {
+    assert.equal((await send(backend, request("PATCH", "/v1/me/notifications/read", { token: "good", body }))).status, 400, body);
+  }
+  assert.equal(calls.length, 0);
+});

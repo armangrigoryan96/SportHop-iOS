@@ -247,6 +247,36 @@
         }
       }
     },
+    "A place opened up and someone is on the waitlist": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Освободилось место, а в листе ожидания есть люди"
+          }
+        }
+      }
+    },
+    "A player left your event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игрок покинул ваше событие"
+          }
+        }
+      }
+    },
+    "A player marked their payment as sent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игрок отметил, что оплатил"
+          }
+        }
+      }
+    },
     "About": {
       "localizations": {
         "ru": {
@@ -393,6 +423,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все"
+          }
+        }
+      }
+    },
+    "Allow in iOS Settings": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить в настройках iOS"
           }
         }
       }
@@ -633,6 +673,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Чат"
+          }
+        }
+      }
+    },
+    "Chat messages": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщения в чате"
           }
         }
       }
@@ -1587,6 +1637,26 @@
         }
       }
     },
+    "Event update": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление события"
+          }
+        }
+      }
+    },
+    "Event updates": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновления событий"
+          }
+        }
+      }
+    },
     "Events can start at most 90 days from now.": {
       "localizations": {
         "ru": {
@@ -2477,6 +2547,26 @@
         }
       }
     },
+    "New messages in your event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые сообщения в вашем событии"
+          }
+        }
+      }
+    },
+    "New request to join": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заявка на участие"
+          }
+        }
+      }
+    },
     "Next 7 days.": {
       "localizations": {
         "ru": {
@@ -2543,6 +2633,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Никаких оскорблений, ненависти и навязчивых контактов"
+          }
+        }
+      }
+    },
+    "No notifications yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет уведомлений"
           }
         }
       }
@@ -2657,6 +2757,16 @@
         }
       }
     },
+    "Not saved. Check your connection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сохранено. Проверьте подключение."
+          }
+        }
+      }
+    },
     "Not sent. Check your connection.": {
       "localizations": {
         "ru": {
@@ -2697,12 +2807,32 @@
         }
       }
     },
+    "Off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
     "Offline. Saved copy from %@. Actions need a connection.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Нет сети. Сохранённая копия от %@. Для действий нужно подключение."
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл."
           }
         }
       }
@@ -3237,6 +3367,16 @@
         }
       }
     },
+    "Read all": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать все"
+          }
+        }
+      }
+    },
     "Read the full guidelines": {
       "localizations": {
         "ru": {
@@ -3273,6 +3413,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Возвраты решаются с организатором. SportHop не возвращает платежи."
+          }
+        }
+      }
+    },
+    "Reminders": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напоминания"
+          }
+        }
+      }
+    },
+    "Reminders come 24 and 2 hours before the start. To silence one chat, mute it in the chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напоминания приходят за 24 и за 2 часа до начала. Чтобы заглушить один чат, выключите звук в самом чате."
           }
         }
       }
@@ -3417,6 +3577,16 @@
         }
       }
     },
+    "Requests, changes to your events and reminders show up here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь появятся заявки, изменения ваших событий и напоминания."
+          }
+        }
+      }
+    },
     "Resend code": {
       "localizations": {
         "ru": {
@@ -3553,6 +3723,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отправить код"
+          }
+        }
+      }
+    },
+    "Send me": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Присылать"
           }
         }
       }
@@ -3887,6 +4067,26 @@
         }
       }
     },
+    "Starts in 2 hours": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало через 2 часа"
+          }
+        }
+      }
+    },
+    "Starts in 24 hours": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало через 24 часа"
+          }
+        }
+      }
+    },
     "Stay": {
       "localizations": {
         "ru": {
@@ -4047,6 +4247,16 @@
         }
       }
     },
+    "The event details changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детали события изменились"
+          }
+        }
+      }
+    },
     "The event has ended. This chat is read-only.": {
       "localizations": {
         "ru": {
@@ -4083,6 +4293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Время события изменилось. Проверьте детали."
+          }
+        }
+      }
+    },
+    "The event was cancelled": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие отменено"
           }
         }
       }
@@ -4153,6 +4373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Когда место освободится, организатор увидит лист ожидания. Автоматически никого не добавляют."
+          }
+        }
+      }
+    },
+    "The host updated your payment status": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор обновил статус вашей оплаты"
           }
         }
       }
@@ -4313,6 +4543,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мест нет. Если место освободится, организатор может принять вас из листа ожидания."
+          }
+        }
+      }
+    },
+    "This event is no longer available.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это событие больше недоступно."
           }
         }
       }
@@ -4677,6 +4917,16 @@
         }
       }
     },
+    "Turn on notifications": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить уведомления"
+          }
+        }
+      }
+    },
     "Unconfirmed": {
       "localizations": {
         "ru": {
@@ -4693,6 +4943,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Включить уведомления чата"
+          }
+        }
+      }
+    },
+    "Unread": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не прочитано"
           }
         }
       }
@@ -5163,6 +5423,16 @@
         }
       }
     },
+    "You were removed from the event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас удалили из события"
+          }
+        }
+      }
+    },
     "You're going": {
       "localizations": {
         "ru": {
@@ -5283,6 +5553,16 @@
         }
       }
     },
+    "Your inbox in the app works even with notifications off.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уведомления в приложении работают, даже если пуши выключены."
+          }
+        }
+      }
+    },
     "Your introduction can be up to 300 characters.": {
       "localizations": {
         "ru": {
@@ -5343,6 +5623,36 @@
         }
       }
     },
+    "Your request expired when the event started": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заявка истекла: событие уже началось"
+          }
+        }
+      }
+    },
+    "Your request was accepted": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вашу заявку приняли"
+          }
+        }
+      }
+    },
+    "Your request was declined": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вашу заявку отклонили"
+          }
+        }
+      }
+    },
     "Your session has expired. Sign in again to continue.": {
       "localizations": {
         "ru": {
@@ -5359,6 +5669,276 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ваше время: %@"
+          }
+        }
+      }
+    },
+    "push.chat_activity": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New messages in your event"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые сообщения в вашем событии"
+          }
+        }
+      }
+    },
+    "push.event_cancelled": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event was cancelled"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие отменено"
+          }
+        }
+      }
+    },
+    "push.event_updated": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event details changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Детали события изменились"
+          }
+        }
+      }
+    },
+    "push.generic": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event update"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление события"
+          }
+        }
+      }
+    },
+    "push.join_request": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New request to join"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая заявка на участие"
+          }
+        }
+      }
+    },
+    "push.member_left": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A player left your event"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игрок покинул ваше событие"
+          }
+        }
+      }
+    },
+    "push.member_removed": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You were removed from the event"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас удалили из события"
+          }
+        }
+      }
+    },
+    "push.payment_reported": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A player marked their payment as sent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игрок отметил, что оплатил"
+          }
+        }
+      }
+    },
+    "push.payment_updated": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The host updated your payment status"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор обновил статус вашей оплаты"
+          }
+        }
+      }
+    },
+    "push.reminder_24h": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts in 24 hours"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало через 24 часа"
+          }
+        }
+      }
+    },
+    "push.reminder_2h": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts in 2 hours"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало через 2 часа"
+          }
+        }
+      }
+    },
+    "push.request_accepted": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request was accepted"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вашу заявку приняли"
+          }
+        }
+      }
+    },
+    "push.request_declined": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request was declined"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вашу заявку отклонили"
+          }
+        }
+      }
+    },
+    "push.request_expired": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request expired when the event started"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заявка истекла: событие уже началось"
+          }
+        }
+      }
+    },
+    "push.waitlist_place_open": {
+      "comment": "Push body (APNs loc-key). Same words as the inbox; never personal data.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A place opened up and someone is on the waitlist"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Освободилось место, а в листе ожидания есть люди"
           }
         }
       }

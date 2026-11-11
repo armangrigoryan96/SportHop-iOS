@@ -18,6 +18,8 @@ exception when insufficient_privilege then
 end $$;
 
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
+-- A real project has its own jobs; the claim checks below need an empty queue (rolled back at the end).
+delete from public.outbox;
 
 -- Clients ----------------------------------------------------------------------------------------
 set local role anon;
@@ -70,13 +72,13 @@ set local role service_role;
 select pg_temp.check((select count(*) from public.outbox_claim(10)) = 0, 'row is not retried before its backoff');
 reset role;
 
-update public.outbox set attempts = 7, due_at = now() where dedupe_key = 'flaky';
+update public.outbox set attempts = 4, due_at = now() where dedupe_key = 'flaky';
 set local role service_role;
-select pg_temp.check((select attempts from public.outbox_claim(10)) = 8, 'last attempt is claimed');
-select pg_temp.check(public.outbox_fail((select id from flaky), 8, 'still down'), 'last attempt fails');
+select pg_temp.check((select attempts from public.outbox_claim(10)) = 5, 'last attempt is claimed');
+select pg_temp.check(public.outbox_fail((select id from flaky), 5, 'still down'), 'last attempt fails');
 reset role;
-select pg_temp.check((select state from public.outbox where dedupe_key = 'flaky') = 'failed', 'row stops after 8 attempts');
-select pg_temp.check((select due_at from public.outbox where dedupe_key = 'flaky') = now() + interval '1 hour', 'backoff is capped at 1 hour');
+select pg_temp.check((select state from public.outbox where dedupe_key = 'flaky') = 'failed', 'row stops after 5 attempts (SC-09)');
+select pg_temp.check((select due_at from public.outbox where dedupe_key = 'flaky') = now() + interval '16 minutes', 'backoff doubles up to the last attempt');
 update public.outbox set due_at = now() - interval '1 day' where dedupe_key = 'flaky';
 set local role service_role;
 select pg_temp.check((select count(*) from public.outbox_claim(10)) = 0, 'a failed row is left for a person to review');
@@ -86,7 +88,7 @@ reset role;
 select public.outbox_enqueue('stuck', 'ping');
 update public.outbox set state = 'processing', attempts = 1, locked_until = now() - interval '1 second' where dedupe_key = 'stuck';
 select public.outbox_enqueue('dead', 'ping');
-update public.outbox set state = 'processing', attempts = 8, locked_until = now() - interval '1 second' where dedupe_key = 'dead';
+update public.outbox set state = 'processing', attempts = 5, locked_until = now() - interval '1 second' where dedupe_key = 'dead';
 select public.outbox_enqueue('busy', 'ping');
 update public.outbox set state = 'processing', attempts = 1, locked_until = now() + interval '1 minute' where dedupe_key = 'busy';
 set local role service_role;

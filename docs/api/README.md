@@ -212,3 +212,47 @@ unavailable. A 404 from any chat route means the same.
 The Telegram/WhatsApp link stays in `GET /v1/events/:id` → `private.external_group_url`. Since
 SC-08, `private` is present whenever the caller may read it (host and accepted members), even if
 the host never added payment details (`payment_instructions: ""`, no link).
+
+## Notifications, reminders and links — signed in (SC-09)
+
+The inbox is the durable record, kept on the server and the same on every device. Pushes are
+best-effort on top of it: permission off, a bad token or a provider outage never loses an inbox
+item or blocks an event action. A retried command adds no second item.
+
+- `GET /v1/me/notifications?cursor=` returns 20 items, newest first, plus `unread_count` next to
+  `data` and `next_cursor` while more exist. Item: `id, type, created_at, read_at?, event?`, where
+  `event` is `{id, title, sport_id, start_at, end_at, timezone, status}`, or `null` once the event
+  is hidden from the owner. Types: `join_request`, `request_accepted`, `request_declined`,
+  `request_expired`, `member_removed`, `member_left`, `waitlist_place_open`, `event_cancelled`,
+  `event_updated`, `payment_updated`, `payment_reported`, `chat_activity`, `reminder_24h`,
+  `reminder_2h`. Clients show unknown types as a generic event update.
+- `PATCH /v1/me/notifications/read` takes `{ids: [uuid, …]}` (up to 100), or `{}` for all. It
+  returns `{unread_count}`. Reading a chat up to its last message clears its `chat_activity` item.
+- `GET` / `PATCH /v1/me/notification-settings` with `{event_updates, reminders, chat_messages}`
+  (booleans; PATCH takes any of them). These switch pushes only; inbox items stay. A single chat
+  is muted with `chat-mute` (SC-08): a muted chat gets no inbox item and no push.
+- `POST /v1/me/devices` takes `{installation_id, platform: ios|android, token}`. One row per app
+  installation; signing in with another account on the same phone moves it, and the same token
+  on another installation is dropped there. Call it after every sign-in and whenever the platform
+  hands out a new token. `DELETE /v1/me/devices/:installation_id` on sign-out (SC-02).
+
+**Chat activity:** one item per member and event; a new message moves it to the top and makes it
+unread again. At most one push a minute, sent a minute after the first unpushed message. The author, muted chats
+and blocked authors get nothing. No text is stored in jobs or sent.
+
+**Reminders:** 24 h and 2 h before the start, for accepted members and the host, only for slots
+still ahead when they were accepted (a late join gets no missed reminder). Leaving, removal,
+cancellation or a new start time drops the pending ones. The item appears when the reminder is
+due.
+
+**Push content:** APNs `alert.title` is the public event title, `alert.loc-key` is
+`push.<type>` (the app has the words, the same as the inbox), plus `event_id` and `type` in the
+payload. No chat text, payment details, reasons or profile fields. The worker rechecks account,
+event state and version, membership, mute and settings just before sending, retries transient
+failures with backoff, stops after 5 attempts (left `failed` for an operator) and removes tokens
+the provider reports as unregistered. Android (FCM) has no sender yet.
+
+**Links:** `sporthop://events/<uuid>` opens the event, `sporthop://events/<uuid>/chat` its chat.
+Only a UUID is read from the link. A tapped push opens the chat for `chat_activity`, otherwise
+the event. Guests open events directly; a chat asks to sign in first and opens afterwards.
+Universal links on the owner's domain and the web event page wait for the domain.

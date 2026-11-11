@@ -148,5 +148,7 @@ private struct OwnProfileContent: View {
         .environment(session)
         .environment(ProtectedActionGate(session: session))
         .environment(ConfigStore(service: MockConfigService()))
+        .environment(InboxStore(service: UnconfiguredNotificationService()))
+        .environment(PushRegistrar.shared)
 }
 #endif
