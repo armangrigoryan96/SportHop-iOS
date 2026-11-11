@@ -21,6 +21,9 @@ const store: OutboxStore = {
   fail: async (id, attempt, error) => {
     await call("outbox_fail", { p_id: id, p_attempt: attempt, p_error: error });
   },
+  housekeeping: async () => {
+    await call("expire_started_requests", {});
+  },
 };
 
 Deno.serve((request) => handleWorkerRequest(request, Deno.env.get("WORKER_SECRET"), store));

@@ -48,6 +48,8 @@
 		<string>en</string>
 		<string>ru</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Find games near you. Your location is used only for that search and isn't shared.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for SportHop.</string>
 	<key>NSAppTransportSecurity</key>

@@ -101,6 +101,142 @@ async function route(ctx: Context): Promise<Response> {
     return fromRpc(ctx, await ctx.backend.rpc("api_profile", { p_profile_id: profile[1] }, session.token));
   }
 
+  // Guests may browse; a token, if sent, must be valid (members also get avatars and rosters).
+  if (path === "/v1/events" && method === "GET") {
+    const session = await optionalSession(ctx);
+    if (session instanceof Response) return session;
+    const query = parseEventQuery(new URL(request.url).searchParams);
+    if ("field_errors" in query) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid filters", field_errors: query.field_errors });
+    }
+    const result = await ctx.backend.rpc("api_events_search", { p: query.p }, session?.token ?? null);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  const event = path.match(new RegExp(`^/v1/events/(${UUID})$`, "i"));
+  if (event && method === "GET") {
+    const session = await optionalSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_detail", { p_event_id: event[1] }, session?.token ?? null));
+  }
+
+  // Event authoring (SC-05). A retried create with the same Idempotency-Key returns the same draft;
+  // publish and cancel are safe to retry by themselves.
+  if (path === "/v1/events" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const key = request.headers.get("Idempotency-Key")?.trim() ?? "";
+    if (!new RegExp(`^${UUID}$`, "i").test(key)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Idempotency-Key header must be a UUID" });
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_create", { payload: body, p_idempotency_key: key }, session.token));
+  }
+
+  if (event && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_update", { p_event_id: event[1], payload: body }, session.token));
+  }
+
+  if (event && method === "DELETE") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_delete", { p_event_id: event[1] }, session.token));
+  }
+
+  const eventCommand = path.match(new RegExp(`^/v1/events/(${UUID})/(edit|publish|cancel)$`, "i"));
+  if (eventCommand && method === (eventCommand[2] === "edit" ? "GET" : "POST")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const id = eventCommand[1];
+    if (eventCommand[2] === "edit") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_edit", { p_event_id: id }, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (eventCommand[2] === "publish") {
+      const version = body.expected_version;
+      if (version !== undefined && version !== null && !Number.isInteger(version)) {
+        return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid expected_version", field_errors: { expected_version: "invalid" } });
+      }
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_publish", { p_event_id: id, p_expected_version: version ?? null }, session.token));
+    }
+    const reason = typeof body.reason === "string" ? body.reason : null;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_cancel", { p_event_id: id, p_reason: reason }, session.token));
+  }
+
+  // Joining (SC-06). Each command is safe to retry: memberships and payment records are one row
+  // per event and member, and repeating a decision returns the current state.
+  const requests = path.match(new RegExp(`^/v1/events/(${UUID})/requests$`, "i"));
+  if (requests && (method === "GET" || method === "POST")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    if (method === "GET") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_requests", { p_event_id: requests[1] }, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const note = typeof body.note === "string" ? body.note : null;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_request", { p_event_id: requests[1], p_note: note }, session.token));
+  }
+
+  const decision = path.match(new RegExp(`^/v1/events/(${UUID})/members/(${UUID})/decision$`, "i"));
+  if (decision && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_decision", {
+      p_event_id: decision[1], p_user_id: decision[2],
+      p_decision: typeof body.decision === "string" ? body.decision : null,
+      p_reason: typeof body.reason === "string" ? body.reason : null,
+    }, session.token));
+  }
+
+  const leave = path.match(new RegExp(`^/v1/events/(${UUID})/leave$`, "i"));
+  if (leave && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_leave", { p_event_id: leave[1] }, session.token));
+  }
+
+  const payments = path.match(new RegExp(`^/v1/events/(${UUID})/payments$`, "i"));
+  if (payments && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_payments", { p_event_id: payments[1] }, session.token));
+  }
+
+  const payment = path.match(new RegExp(`^/v1/events/(${UUID})/payments/(${UUID})$`, "i"));
+  if (payment && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_payment_update", {
+      p_event_id: payment[1], p_user_id: payment[2], p_status: typeof body.status === "string" ? body.status : null,
+    }, session.token));
+  }
+
+  if (path === "/v1/me/events" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const section = new URL(request.url).searchParams.get("section");
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_events", { p_section: section }, session.token));
+  }
+
+  if (path === "/v1/venues" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    return fromRpc(ctx, await ctx.backend.rpc("api_venues", { p_city_id: params.get("city_id"), p_q: params.get("q") }, session.token));
+  }
+
   if (path === "/v1/me/photos/upload-intent" && method === "POST") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
@@ -207,6 +343,72 @@ async function removeQuietly(ctx: Context, keys: string[] | undefined) {
   } catch {
     // ignore
   }
+}
+
+/**
+ * Turns `GET /v1/events` query parameters into typed JSON for `api_events_search`. Only types are
+ * checked here; ranges and allowed values are the database function's job.
+ *
+ * city, from, to (YYYY-MM-DD), sport (comma list), language, beginner, price, available,
+ * bbox=min_lat,min_lng,max_lat,max_lng, lat+lng+radius_km, view (list|map), cursor, limit.
+ */
+export function parseEventQuery(params: URLSearchParams): { p: Record<string, unknown> } | { field_errors: Record<string, string> } {
+  const p: Record<string, unknown> = {};
+  const errors: Record<string, string> = {};
+  const text = (name: string) => params.get(name)?.trim() || undefined;
+  const number = (name: string) => {
+    const value = text(name);
+    if (value === undefined) return undefined;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) errors[name] = "not_a_number";
+    return parsed;
+  };
+  const flag = (name: string) => {
+    const value = text(name);
+    if (value === undefined) return;
+    if (value === "true" || value === "false") p[name] = value === "true";
+    else errors[name] = "not_a_boolean";
+  };
+
+  p.city = text("city") ?? null;
+  for (const name of ["from", "to"]) {
+    const value = text(name);
+    if (value === undefined) continue;
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      errors[name] = "not_a_date";
+    } else {
+      p[name] = value;
+    }
+  }
+  const sports = text("sport");
+  if (sports) p.sports = sports.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const name of ["language", "price", "view", "cursor"]) {
+    const value = text(name);
+    if (value !== undefined) p[name] = value;
+  }
+  flag("beginner");
+  flag("available");
+  const limit = number("limit");
+  if (limit !== undefined) {
+    if (Number.isInteger(limit)) p.limit = limit;
+    else errors.limit = "not_an_integer";
+  }
+
+  const bbox = text("bbox");
+  if (bbox !== undefined) {
+    const parts = bbox.split(",").map(Number);
+    if (parts.length !== 4 || !parts.every(Number.isFinite)) errors.bbox = "invalid";
+    else p.bbox = { min_lat: parts[0], min_lng: parts[1], max_lat: parts[2], max_lng: parts[3] };
+  }
+  const lat = number("lat"), lng = number("lng"), radius = number("radius_km");
+  if (lat !== undefined || lng !== undefined || radius !== undefined) {
+    if (lat === undefined || lng === undefined || radius === undefined) errors.near = "lat_lng_radius_required";
+    else if (!Number.isInteger(radius)) errors.radius_km = "not_an_integer";
+    else p.near = { lat, lng, radius_km: radius };
+  }
+
+  return Object.keys(errors).length ? { field_errors: errors } : { p };
 }
 
 /** Latest authentication time (seconds) from the Supabase JWT `amr` claim. */

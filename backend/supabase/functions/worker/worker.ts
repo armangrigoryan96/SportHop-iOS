@@ -6,6 +6,8 @@ export type OutboxStore = {
   claim(limit: number): Promise<OutboxRow[]>;
   complete(id: string, attempt: number): Promise<void>;
   fail(id: string, attempt: number, error: string): Promise<void>;
+  /** Time-based state changes that queue their own outbox rows (requests expire at the start). */
+  housekeeping?(): Promise<void>;
 };
 
 export type Handler = (row: OutboxRow) => Promise<void>;
@@ -24,6 +26,7 @@ export type RunResult = { claimed: number; sent: number; failed: number };
 // handlers must not put message bodies or secrets in them.
 export async function runOnce(store: OutboxStore, registry: Record<string, Handler> = handlers): Promise<RunResult> {
   const result: RunResult = { claimed: 0, sent: 0, failed: 0 };
+  await store.housekeeping?.();
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
     const rows = await store.claim(BATCH_SIZE);
     if (rows.length === 0) break;

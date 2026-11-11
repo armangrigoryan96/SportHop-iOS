@@ -1,60 +1,149 @@
+import MapKit
 import SwiftUI
 
 struct DiscoverView: View {
     @Environment(ProtectedActionGate.self) private var gate
     @Environment(ConfigStore.self) private var configStore
+    @Environment(AuthSession.self) private var session
     @Environment(Analytics.self) private var analytics
+    @Environment(\.eventService) private var eventService
     @Environment(\.locale) private var locale
+    @State private var model: DiscoverModel?
     @State private var isCreatingEvent = false
-    /// nil = "All". Real filtering arrives with the event list in SC-04.
-    @State private var selectedSportID: String?
+    @State private var isShowingFilters = false
+    @State private var openedEventID: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.large) {
-                Text("Find your next game")
-                    .font(Theme.Fonts.display)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-
-                LoadStateView(
-                    state: configStore.state,
-                    retry: { Task { await configStore.load() } },
-                    skeleton: { sportChips(SkeletonData.sports) },
-                    empty: { EmptyView() },
-                    content: { sportChips($0.sports) }
-                )
+        Group {
+            if let model {
+                DiscoverContent(model: model, config: configStore.config, openEvent: openEvent, createEvent: createEvent,
+                                showFilters: { isShowingFilters = true })
+            } else {
+                Theme.Colors.background
             }
-            .padding(Theme.Spacing.medium)
         }
         .background(Theme.Colors.background)
         .navigationTitle("Discover")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    gate.perform(.createEvent) {
-                        analytics.track(.createEventOpened)
-                        isCreatingEvent = true
-                    }
-                } label: {
+                Button(action: createEvent) {
                     Label("Create event", systemImage: "plus")
                 }
             }
         }
-        .navigationDestination(isPresented: $isCreatingEvent) {
-            CreateEventPlaceholderView()
+        .sheet(isPresented: $isShowingFilters) {
+            if let model {
+                DiscoverFiltersView(filters: model.filters) { filters in
+                    Task { await model.applyFilters(filters) }
+                }
+            }
+        }
+        .sheet(isPresented: $isCreatingEvent) {
+            NavigationStack {
+                EventFormView { result in
+                    if case .published(let id) = result { openedEventID = id }
+                }
+            }
+        }
+        .navigationDestination(item: $openedEventID) { id in
+            EventDetailsView(eventID: id)
+        }
+        .task {
+            if model == nil {
+                model = DiscoverModel(service: eventService, location: DeviceLocationProvider())
+            }
+            await model?.loadIfNeeded()
+        }
+        .onChange(of: configStore.config?.browsableCities) { _, cities in
+            model?.validateCity(in: cities ?? [])
+        }
+        // Avatars and rosters depend on being signed in.
+        .onChange(of: session.isSignedIn) { _, _ in
+            Task { await model?.reload() }
         }
     }
 
-    private func sportChips(_ sports: [Sport]) -> some View {
+    private func createEvent() {
+        gate.perform(.createEvent) {
+            analytics.track(.createEventOpened)
+            isCreatingEvent = true
+        }
+    }
+
+    private func openEvent(_ id: String) {
+        openedEventID = id
+    }
+}
+
+/// Everything below the toolbar. Split out so it observes the model directly.
+private struct DiscoverContent: View {
+    @Bindable var model: DiscoverModel
+    let config: AppConfig?
+    let openEvent: (String) -> Void
+    let createEvent: () -> Void
+    let showFilters: () -> Void
+    @Environment(AuthSession.self) private var session
+    @Environment(\.locale) private var locale
+    @State private var mapFailed = false
+
+    private var city: City? { config?.cities.first { $0.id == model.cityID } }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+                if let cities = config?.browsableCities, !cities.isEmpty {
+                    CityMenu(cities: cities, selectedID: model.cityID, onSelect: model.selectCity)
+                }
+
+                Text("Find your next game")
+                    .font(Theme.Fonts.display)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+
+                filterBar
+                areaNotices
+
+                Picker("View", selection: $model.mode) {
+                    Text("Map").tag(DiscoverModel.Mode.map)
+                    Text("List").tag(DiscoverModel.Mode.list)
+                }
+                .pickerStyle(.segmented)
+
+                switch model.mode {
+                case .map: mapSection
+                case .list: listSection
+                }
+            }
+            .padding(Theme.Spacing.medium)
+        }
+        .refreshable { await model.reload() }
+    }
+
+    // MARK: - Filters
+
+    private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Spacing.small) {
-                SportChip(title: "All", isSelected: selectedSportID == nil) {
-                    selectedSportID = nil
+                Button(action: showFilters) {
+                    Label {
+                        model.filters.activeCount > 0 ? Text("Filters · \(model.filters.activeCount)") : Text("Filters")
+                    } icon: {
+                        Image(systemName: "slider.horizontal.3")
+                    }
+                    .font(Theme.Fonts.headline)
+                    .foregroundStyle(model.filters.activeCount > 0 ? Theme.Colors.onPrimary : Theme.Colors.textPrimary)
+                    .padding(.horizontal, Theme.Spacing.medium)
+                    .frame(minHeight: Theme.minTapTarget)
+                    .background(model.filters.activeCount > 0 ? Theme.Colors.primary : Theme.Colors.secondary, in: Capsule())
                 }
-                ForEach(sports) { sport in
-                    SportChip(verbatim: sport.names.name(for: locale),
-                              isSelected: selectedSportID == sport.id) {
-                        selectedSportID = sport.id
+                .buttonStyle(.plain)
+
+                SportChip(title: "All", isSelected: model.filters.sportIDs.isEmpty) {
+                    model.selectSport(nil)
+                }
+                ForEach(config?.sports ?? []) { sport in
+                    SportChip(verbatim: sport.names.name(for: locale), isSelected: model.filters.sportIDs == [sport.id]) {
+                        model.selectSport(sport.id)
                     }
                 }
             }
@@ -62,21 +151,167 @@ struct DiscoverView: View {
         // Let chips scroll under the screen edge instead of clipping at the content padding.
         .scrollClipDisabled()
     }
-}
 
-/// Placeholder shapes shown (redacted) while config loads.
-private enum SkeletonData {
-    static let sports = ["Football", "Tennis", "Basketball"].map {
-        Sport(id: $0, names: LocalizedNames(["en": $0]))
+    @ViewBuilder
+    private var areaNotices: some View {
+        if let notice = model.locationNotice {
+            Label(notice, systemImage: "location.slash")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+        if model.isNearSearch, let radius = model.filters.radiusKm {
+            areaChip(Text("Within \(radius) km of you"))
+        } else if model.isAreaSearch {
+            areaChip(Text("In the map area"))
+        }
     }
-}
 
-/// Placeholder until the event form is built in SC-05.
-struct CreateEventPlaceholderView: View {
-    var body: some View {
-        Text("Create event")
-            .navigationTitle("New event")
+    private func areaChip(_ title: Text) -> some View {
+        Button(action: model.clearArea) {
+            HStack(spacing: Theme.Spacing.small) {
+                title
+                Image(systemName: "xmark.circle.fill")
+                    .accessibilityHidden(true)
+            }
+            .font(Theme.Fonts.caption.weight(.medium))
+            .foregroundStyle(Theme.Colors.textPrimary)
+            .padding(.horizontal, Theme.Spacing.medium)
+            .frame(minHeight: Theme.minTapTarget)
+            .background(Theme.Colors.secondary, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Shows the whole city again"))
     }
+
+    // MARK: - Map
+
+    @ViewBuilder
+    private var mapSection: some View {
+        if mapFailed {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                Text("The map isn't available right now. The list shows the same games.")
+                    .font(Theme.Fonts.body)
+                    .foregroundStyle(Theme.Colors.textMuted)
+                Button("Show list") { model.mode = .list }
+                    .buttonStyle(.secondary)
+            }
+            .card()
+        } else {
+            map
+        }
+
+        if model.mapPhase == .failed {
+            RetryBanner { Task { await model.reload() } }
+        }
+        if model.mapCapped {
+            Label("Showing the first 200 games. Zoom in to see everything in this area.", systemImage: "info.circle")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+
+        if let event = model.selectedEvent {
+            card(for: event)
+        } else if model.mapPhase == .loaded {
+            if model.mapItems.isEmpty {
+                NoResultsView(hasFilters: model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty || model.isAreaSearch,
+                              clear: clearAll, create: createEvent)
+            } else {
+                Text("Tap a pin to see the game.")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+        }
+    }
+
+    private var map: some View {
+        EventMapView(
+            events: model.mapItems,
+            selectedID: model.selectedEventID,
+            cityCenter: city.map { CLLocationCoordinate2D(latitude: $0.location.lat, longitude: $0.location.lng) }
+                ?? CLLocationCoordinate2D(latitude: 41.7151, longitude: 44.8271),
+            recenterToken: model.recenterToken,
+            showsUserLocation: model.locationAuthorized,
+            onSelect: { model.selectedEventID = $0 },
+            onUserMovedMap: model.mapRegionChanged,
+            onLoadFailure: { mapFailed = true }
+        )
+        .frame(height: 360)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .overlay(alignment: .top) {
+            if model.pendingBounds != nil {
+                Button("Search this area", systemImage: "arrow.clockwise", action: model.searchPendingArea)
+                    .font(Theme.Fonts.headline)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .padding(.horizontal, Theme.Spacing.medium)
+                    .frame(minHeight: Theme.minTapTarget)
+                    .background(Theme.Colors.background, in: Capsule())
+                    .shadow(radius: 4, y: 2)
+                    .padding(.top, Theme.Spacing.small)
+            }
+        }
+        .overlay {
+            if model.mapPhase == .loading {
+                ProgressView()
+                    .padding(Theme.Spacing.medium)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            }
+        }
+        .accessibilityLabel(Text("Map of games"))
+    }
+
+    // MARK: - List
+
+    @ViewBuilder
+    private var listSection: some View {
+        switch model.listPhase {
+        case .idle, .loading:
+            ForEach(0..<2, id: \.self) { _ in
+                EventCard(model: .placeholder, onView: {})
+                    .redacted(reason: .placeholder)
+            }
+        case .failed:
+            RetryBanner { Task { await model.reload() } }
+        case .loaded where model.listItems.isEmpty:
+            NoResultsView(hasFilters: model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty || model.isAreaSearch,
+                          clear: clearAll, create: createEvent)
+        case .loaded:
+            ForEach(model.listItems) { event in
+                card(for: event)
+                    .task { await model.loadMoreIfNeeded(after: event) }
+            }
+            if model.isLoadingMore {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    // MARK: - Shared
+
+    private func card(for event: EventSummary) -> some View {
+        EventCard(model: cardModel(for: event)) { openEvent(event.id) }
+            .task(id: event.id) {
+                for id in event.avatars ?? [] { await session.photos.load(id) }
+            }
+    }
+
+    private func cardModel(for event: EventSummary) -> EventCardModel {
+        EventCardModel(
+            title: event.title,
+            sportName: config?.sports.first { $0.id == event.sportID }?.names.name(for: locale) ?? event.sportID,
+            start: event.startAt,
+            end: event.endAt,
+            timeZone: event.eventTimeZone,
+            area: event.venueName,
+            isBeginnerFriendly: event.beginnerFriendly,
+            price: event.price,
+            showsMembers: event.avatars != nil,
+            avatars: (event.avatars ?? []).map { AvatarItem(id: $0, initials: "", image: session.photos.images[$0].map(Image.init)) },
+            participantCount: event.participantCount,
+            spotsLeft: event.spotsLeft
+        )
+    }
+
+    private func clearAll() { model.clearAll() }
 }
 
 #if DEBUG

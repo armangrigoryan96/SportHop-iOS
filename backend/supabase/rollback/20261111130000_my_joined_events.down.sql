@@ -1,0 +1,2 @@
+-- Reverts 20261111130000_my_joined_events.sql: re-run api_me_events from
+-- 20261110140000_event_authoring.sql (hosting only).
