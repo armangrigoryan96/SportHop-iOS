@@ -166,7 +166,8 @@ begin
       'messages', 'chat_reads', 'notifications', 'outbox', 'blocks', 'reports', 'staff_roles',
       'moderation_actions', 'audit_logs', 'deletion_jobs', 'venues', 'account_private', 'profile_photos'] loop
       begin
-        execute format('select 1 from public.%I limit 1', private_table);
+        -- SC-08 opens content-free columns of messages and memberships to realtime; whole rows stay closed.
+        execute format('select * from public.%I limit 1', private_table);
         raise exception 'FAILED: direct read of % was allowed', private_table;
       exception when insufficient_privilege then null;
       end;

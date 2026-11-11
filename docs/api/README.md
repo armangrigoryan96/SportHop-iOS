@@ -162,3 +162,53 @@ is a separate field.
 `GET /v1/events/:id` now also returns `roster[].attendance` (host view only),
 `viewer.attendance_open` (host), `viewer.attendance` (own mark) and `viewer.feedback`. Events end
 at their end time. A worker later saves `completed`, but nothing waits for it.
+
+## Event chat — signed in, host and accepted members (SC-08)
+
+Access is the same as `private` on the event: host and accepted members, ending at once on
+removal, leaving or suspension. Others get 404. The chat is writable while the event is
+published and not ended. After the end or a cancellation it stays read-only for 30 days, then
+404, and the worker deletes the messages (reported ones are kept as evidence). New members read
+the whole history from publication.
+
+- `GET /v1/me/chats` lists every chat the caller can open, most recent activity first:
+  `event_id, title, sport_id, city_id, start_at, end_at, timezone, phase, role, read_only,
+  available_until, last_activity_at, last_sequence, last_read_sequence, unread_count, muted`. No
+  message text.
+- `GET /v1/events/:id/messages` returns the latest 30, oldest first. `?before=<sequence>` returns
+  the 30 just older; `next_cursor` (the oldest sequence on the page) is present while more exist.
+  `?after=<sequence>` returns what came after, for catching up after a reconnect (`next_cursor` =
+  the newest sequence when the page is full). Message: `id, event_id, sequence, kind
+  (user|system), author {id, display_name, photo_id}?, mine, body?, removed, created_at,
+  client_message_id?` (own messages only). A tombstone has `removed: true` and no `body`.
+  System messages have no author, and their `body` is a code: `event_cancelled`,
+  `event_time_changed`, `event_venue_changed`. Messages by members the caller blocked are left
+  out.
+- `POST /v1/events/:id/messages` takes `{text, client_message_id}`. `text` is 1–2000 characters
+  (not only whitespace), plain text. The message is stored before the answer. Retrying with the
+  same `client_message_id` returns the stored message, never a copy. Reusing one in another event
+  gives 409 `CONFLICT`. Membership is rechecked on every attempt. Other errors: 409
+  `CHAT_READ_ONLY`, 429 `RATE_LIMITED` (20 a minute). Sending moves the sender's read position to
+  their message.
+- `DELETE /v1/messages/:id` deletes an own message for everyone and leaves a tombstone. Repeating
+  it is harmless. No editing in v1.
+- `POST /v1/messages/:id/hide` is "delete for me". It hides any user message (own, others' or a
+  tombstone) from the caller's view only, on every device. History, unread counts and the chat
+  list then skip it. Others see no change. Repeating it is harmless.
+- `PATCH /v1/events/:id/chat-read` takes `{last_read_sequence}`. It only moves forward, never past
+  the last message. It returns `{last_read_sequence, unread_count}`.
+- `PATCH /v1/events/:id/chat-mute` takes `{muted}`. Unread counts and mute live on the server, so
+  they survive reinstall and sign-in.
+
+**Realtime (Supabase Postgres Changes, user JWT):** subscribe to `public.messages` (filter
+`event_id=eq.<id>`) and to `public.event_memberships` (own rows). Every change is checked for
+every subscriber against the same rules as the API, so a removed member gets nothing more on an
+already open socket. Payloads carry only `id, event_id, sequence, kind, created_at, removed_at`
+(messages) or `id, event_id, user_id, status` (own membership). They never carry text. On an
+INSERT, fetch `?after=<last sequence>`. On an UPDATE with `removed_at`, show a tombstone. When
+the own membership is no longer `accepted`, close the chat, clear its cache and show it as
+unavailable. A 404 from any chat route means the same.
+
+The Telegram/WhatsApp link stays in `GET /v1/events/:id` → `private.external_group_url`. Since
+SC-08, `private` is present whenever the caller may read it (host and accepted members), even if
+the host never added payment details (`payment_instructions: ""`, no link).

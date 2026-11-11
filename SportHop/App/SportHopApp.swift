@@ -13,6 +13,8 @@ struct SportHopApp: App {
     private let hostEventService: HostEventService
     private let membershipService: MembershipService
     private let myEventsService: MyEventsService
+    private let chatService: ChatService
+    private let chatRealtime: ChatRealtime
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
@@ -26,6 +28,11 @@ struct SportHopApp: App {
         hostEventService = environment.makeHostEventService(auth: auth)
         membershipService = environment.makeMembershipService(auth: auth)
         myEventsService = environment.makeMyEventsService(auth: auth)
+        chatService = environment.makeChatService(auth: auth)
+        let chatRealtime = environment.makeChatRealtime(auth: auth)
+        self.chatRealtime = chatRealtime
+        // Closes chat subscriptions while the session is still valid.
+        session.privateData.register("chat-realtime", disconnect: { await chatRealtime.disconnect() })
         _analytics = State(initialValue: Analytics(sink: environment.makeAnalyticsSink(tokenProvider: { await auth.accessToken() })))
         GoogleSignInFlow.configure(clientID: environment.googleClientID)
         session.privateData.register("google-sdk", purge: { GoogleSignInFlow.signOut() })
@@ -46,6 +53,8 @@ struct SportHopApp: App {
                 .environment(\.hostEventService, hostEventService)
                 .environment(\.membershipService, membershipService)
                 .environment(\.myEventsService, myEventsService)
+                .environment(\.chatService, chatService)
+                .environment(\.chatRealtime, chatRealtime)
                 .environment(\.locale, language.locale())
                 .onOpenURL { url in
                     _ = GIDSignIn.sharedInstance.handle(url)
@@ -64,6 +73,9 @@ struct SportHopApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 Task { await analytics.flush() }
+            }
+            if phase == .active {
+                Task { await chatRealtime.refreshAuth() }
             }
         }
         .onChange(of: network.isOnline) { _, online in

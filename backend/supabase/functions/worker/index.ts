@@ -24,6 +24,7 @@ const store: OutboxStore = {
   housekeeping: async () => {
     await call("expire_started_requests", {});
     await call("complete_ended_events", {});
+    await call("purge_expired_chats", {});
   },
 };
 

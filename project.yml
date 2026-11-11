@@ -39,6 +39,8 @@ targets:
     dependencies:
       - package: Supabase
         product: Auth
+      - package: Supabase
+        product: Realtime
       - package: GoogleSignIn
         product: GoogleSignIn
     configFiles:

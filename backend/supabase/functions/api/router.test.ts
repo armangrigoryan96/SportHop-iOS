@@ -346,3 +346,50 @@ test("joining routes need a session and pass the path and body to the database",
     ["api_event_payment_update", { p_event_id: id, p_user_id: user, p_status: "participant_reported" }],
   ]);
 });
+
+test("chat routes need a session and pass cursors, text and settings to the database", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const key = "66666666-7777-4888-9999-000000000000";
+  const { backend, calls } = fakeBackend();
+  const routes: [string, string, string?][] = [
+    ["GET", "/v1/me/chats"],
+    ["GET", `/v1/events/${id}/messages`],
+    ["GET", `/v1/events/${id}/messages?before=41`],
+    ["GET", `/v1/events/${id}/messages?after=7`],
+    ["POST", `/v1/events/${id}/messages`, `{"text":"See you at 7","client_message_id":"${key}"}`],
+    ["DELETE", `/v1/messages/${key}`],
+    ["POST", `/v1/messages/${key}/hide`, "{}"],
+    ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":12}'],
+    ["PATCH", `/v1/events/${id}/chat-mute`, '{"muted":true}'],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
+    ["api_me_chats", {}, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: 41, p_after: null }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: 7 }, "good"],
+    ["api_event_message_send", { p_event_id: id, p_text: "See you at 7", p_client_id: key }, "good"],
+    ["api_message_delete", { p_message_id: key }, "good"],
+    ["api_message_hide", { p_message_id: key }, "good"],
+    ["api_chat_read", { p_event_id: id, p_sequence: 12 }, "good"],
+    ["api_chat_mute", { p_event_id: id, p_muted: true }, "good"],
+  ]);
+});
+
+test("chat routes reject bad cursors, client IDs and settings before the database", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend();
+  const bad: [string, string, string?][] = [
+    ["GET", `/v1/events/${id}/messages?before=abc`],
+    ["POST", `/v1/events/${id}/messages`, '{"text":"hi","client_message_id":"retry-1"}'],
+    ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":-1}'],
+    ["PATCH", `/v1/events/${id}/chat-mute`, '{"muted":"yes"}'],
+  ];
+  for (const [method, path, body] of bad) {
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 400, `${method} ${path}`);
+  }
+  assert.equal(calls.length, 0);
+});

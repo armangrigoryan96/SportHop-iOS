@@ -66,6 +66,8 @@ struct MyEventsView: View {
                     .navigationBarTitleDisplayMode(.inline)
             case .manage(let eventID):
                 ManageEventLoader(eventID: eventID, onChanged: { model.refreshAll(service) })
+            case .chat(let eventID, let title):
+                ConversationView(eventID: eventID, title: title)
             }
         }
         // Also runs when coming back from an event screen, where membership may have changed.
@@ -97,6 +99,7 @@ struct MyEventsView: View {
 enum MyEventsRoute: Hashable {
     case hostedHistory
     case manage(eventID: String)
+    case chat(eventID: String, title: String?)
 }
 
 struct EventFormTarget: Identifiable {
@@ -342,10 +345,11 @@ private struct MyEventRow: View {
                 }
                 button("Cancel event", "xmark.circle", .cancel, role: .destructive)
             } else if !card.isHost && live && card.membershipStatus == .accepted {
-                // Event chat arrives in SC-08.
-                Button("Open chat", systemImage: "bubble.left") {}
-                    .buttonStyle(.secondary)
-                    .disabled(true)
+                // Also offline: the chat shows its saved copy.
+                NavigationLink(value: MyEventsRoute.chat(eventID: card.id, title: card.title)) {
+                    Label("Open chat", systemImage: "bubble.left")
+                }
+                .buttonStyle(.secondary)
                 button("Leave", "rectangle.portrait.and.arrow.right", .leave, role: .destructive)
             } else if !card.isHost && card.phase == .upcoming
                         && (card.membershipStatus == .pending || card.membershipStatus == .waitlisted) {

@@ -17,6 +17,7 @@ struct EventDetailsView: View {
     @State private var requesting: EventDetail?
     @State private var leaving: EventDetail?
     @State private var leaveError: LocalizedStringKey?
+    @State private var showsChat = false
 
     var body: some View {
         LoadStateView(
@@ -27,12 +28,26 @@ struct EventDetailsView: View {
             content: { event in
                 EventDetailsContent(
                     event: event, onEdit: { Task { await edit() } }, onCancel: { isCancelling = true },
-                    onRequest: { requesting = event }, onLeave: { leaving = event }, onChanged: reload)
+                    onRequest: { requesting = event }, onLeave: { leaving = event },
+                    onOpenChat: { showsChat = true }, onChanged: reload)
             }
         )
         .background(Theme.Colors.background)
         .navigationTitle("Event")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Host and accepted members, also while the chat is read-only after the event.
+            if case .loaded(let event) = state, event.privateDetails != nil, event.status != .draft {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showsChat = true } label: {
+                        Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                    }
+                }
+            }
+        }
+        .navigationDestination(isPresented: $showsChat) {
+            ConversationView(eventID: eventID)
+        }
         .sheet(item: $editing, onDismiss: reload) { event in
             NavigationStack {
                 EventFormView(event: event) { _ in }
@@ -131,6 +146,7 @@ private struct EventDetailsContent: View {
     let onCancel: () -> Void
     let onRequest: () -> Void
     let onLeave: () -> Void
+    let onOpenChat: () -> Void
     let onChanged: () -> Void
     @Environment(ConfigStore.self) private var configStore
     @Environment(AuthSession.self) private var session
@@ -172,7 +188,8 @@ private struct EventDetailsContent: View {
             .padding(Theme.Spacing.medium)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel, onRequest: onRequest, onLeave: onLeave)
+            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel, onRequest: onRequest, onLeave: onLeave,
+                           onOpenChat: onOpenChat)
         }
     }
 
@@ -377,23 +394,5 @@ struct SportArtwork: View {
                     .foregroundStyle(Theme.Colors.onPrimary.opacity(0.9))
             }
             .accessibilityHidden(true)
-    }
-}
-
-/// Round member photo, or initials while there is none.
-struct MemberAvatar: View {
-    let photoID: String?
-    let name: String
-    var size: CGFloat = 40
-    @Environment(AuthSession.self) private var session
-
-    var body: some View {
-        AvatarStack(avatars: [AvatarItem(
-            id: photoID ?? name,
-            initials: String(name.prefix(1)),
-            image: photoID.flatMap { session.photos.images[$0] }.map(Image.init))], size: size)
-            .task(id: photoID) {
-                if let photoID { await session.photos.load(photoID) }
-            }
     }
 }

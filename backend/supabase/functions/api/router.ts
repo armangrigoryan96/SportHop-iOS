@@ -263,6 +263,81 @@ async function route(ctx: Context): Promise<Response> {
     return fromRpc(ctx, await ctx.backend.rpc("api_event_duplicate", { p_event_id: duplicate[1], p_idempotency_key: key }, session.token));
   }
 
+  // Event chat (SC-08). A retried send with the same client_message_id returns the stored message.
+  if (path === "/v1/me/chats" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_chats", {}, session.token));
+  }
+
+  const messages = path.match(new RegExp(`^/v1/events/(${UUID})/messages$`, "i"));
+  if (messages && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    const cursors: Record<string, number | null> = {};
+    for (const name of ["before", "after"]) {
+      const value = params.get(name);
+      if (value !== null && !/^\d{1,18}$/.test(value)) {
+        return errorResponse(ctx, { status: 400, code: "VALIDATION", message: `Invalid ${name}`, field_errors: { [name]: "invalid" } });
+      }
+      cursors[name] = value === null ? null : Number(value);
+    }
+    const result = await ctx.backend.rpc("api_event_messages", {
+      p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after,
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  if (messages && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const clientId = typeof body.client_message_id === "string" && new RegExp(`^${UUID}$`, "i").test(body.client_message_id)
+      ? body.client_message_id : null;
+    if (!clientId) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "client_message_id must be a UUID", field_errors: { client_message_id: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_message_send", {
+      p_event_id: messages[1], p_text: typeof body.text === "string" ? body.text : null, p_client_id: clientId,
+    }, session.token));
+  }
+
+  const message = path.match(new RegExp(`^/v1/messages/(${UUID})$`, "i"));
+  if (message && method === "DELETE") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_delete", { p_message_id: message[1] }, session.token));
+  }
+
+  const hide = path.match(new RegExp(`^/v1/messages/(${UUID})/hide$`, "i"));
+  if (hide && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_hide", { p_message_id: hide[1] }, session.token));
+  }
+
+  const chatSetting = path.match(new RegExp(`^/v1/events/(${UUID})/chat-(read|mute)$`, "i"));
+  if (chatSetting && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (chatSetting[2] === "read") {
+      const sequence = body.last_read_sequence;
+      if (!Number.isSafeInteger(sequence) || (sequence as number) < 0) {
+        return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid last_read_sequence", field_errors: { last_read_sequence: "invalid" } });
+      }
+      return fromRpc(ctx, await ctx.backend.rpc("api_chat_read", { p_event_id: chatSetting[1], p_sequence: sequence }, session.token));
+    }
+    if (typeof body.muted !== "boolean") {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "muted must be true or false", field_errors: { muted: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_chat_mute", { p_event_id: chatSetting[1], p_muted: body.muted }, session.token));
+  }
+
   if (path === "/v1/me/events" && method === "GET") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;

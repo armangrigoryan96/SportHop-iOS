@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Bottom call to action, one per server `viewer.action`. Chat arrives with SC-08, so its button
-/// shows but stays disabled until then.
+/// Bottom call to action, one per server `viewer.action`.
 struct EventActionBar: View {
     let event: EventDetail
     var onEdit: () -> Void = {}
     var onCancel: () -> Void = {}
     var onRequest: () -> Void = {}
     var onLeave: () -> Void = {}
+    var onOpenChat: () -> Void = {}
     @Environment(ProtectedActionGate.self) private var gate
 
     var body: some View {
@@ -30,11 +30,6 @@ struct EventActionBar: View {
                 Button(secondary, role: .destructive, action: onLeave)
                     .buttonStyle(.secondary)
                     .frame(maxWidth: .infinity)
-            }
-            if event.viewer.action == .openChat {
-                Text("Chat opens in the next update.")
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textMuted)
             }
         }
         .multilineTextAlignment(.center)
@@ -63,7 +58,6 @@ struct EventActionBar: View {
 
     private struct Primary {
         let title: LocalizedStringKey
-        /// Nil until the command exists (chat, SC-08).
         let action: (() -> Void)?
     }
 
@@ -73,7 +67,7 @@ struct EventActionBar: View {
         case .completeProfile: Primary(title: "Complete profile", action: requestThroughGate)
         case .request: Primary(title: "Request to join", action: onRequest)
         case .joinWaitlist: Primary(title: "Join waitlist", action: onRequest)
-        case .openChat: Primary(title: "Open chat", action: nil)
+        case .openChat: Primary(title: "Open chat", action: onOpenChat)
         case .manage: nil
         case .pending, .waitlisted, .full, .started, .ended, .cancelled, .unavailable: nil
         }

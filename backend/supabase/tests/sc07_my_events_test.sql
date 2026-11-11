@@ -195,8 +195,10 @@ select pg_temp.check(public.api_event_attendance(pg_temp.ev('old'), pg_temp.u('b
   'the host marks a no-show');
 select public.api_event_attendance(pg_temp.ev('old'), pg_temp.u('bob'), 'no_show');
 select public.api_event_attendance(pg_temp.ev('old'), pg_temp.u('ann'), 'attended');
-select pg_temp.check((select count(*) from audit_logs where action = 'attendance.no_show') = 1
-    and (select count(*) from audit_logs where action = 'attendance.attended') = 1,
+select pg_temp.check((select count(*) from audit_logs where action = 'attendance.no_show'
+      and target_id in (select id from event_memberships where event_id = pg_temp.ev('old'))) = 1
+    and (select count(*) from audit_logs where action = 'attendance.attended'
+      and target_id in (select id from event_memberships where event_id = pg_temp.ev('old'))) = 1,
   'each change is audited once');
 select pg_temp.check((select r.status = b.status and r.updated_at = b.updated_at
     from payment_records r, pay_before b where r.event_id = pg_temp.ev('old') and r.participant_id = pg_temp.u('bob')),
@@ -240,7 +242,7 @@ select pg_temp.check(pg_temp.err(public.api_event_feedback(pg_temp.ev('old'), 'y
     and pg_temp.card('past', 'old')->>'feedback' is null,
   'the host is not asked');
 reset role;
-select pg_temp.check((select count(*) from event_feedback) = 1, 'one answer stored');
+select pg_temp.check((select count(*) from event_feedback where event_id in (select id from e)) = 1, 'one answer stored');
 
 -- Duplicate ---------------------------------------------------------------------------------------
 select pg_temp.as_('ann');

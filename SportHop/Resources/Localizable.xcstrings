@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@"
+          }
+        }
+      }
+    },
     "%@ loses their place, the chat and payment details. The reason stays private to you.": {
       "localizations": {
         "ru": {
@@ -203,6 +213,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld unread": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Непрочитанных: %lld"
           }
         }
       }
@@ -597,6 +617,16 @@
         }
       }
     },
+    "Cancelled · read-only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменено · только чтение"
+          }
+        }
+      }
+    },
     "Chat": {
       "localizations": {
         "ru": {
@@ -607,12 +637,42 @@
         }
       }
     },
+    "Chat opens after you join": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чат откроется, когда вас примут"
+          }
+        }
+      }
+    },
     "Chat opens in the next update.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Чат появится в следующем обновлении."
+          }
+        }
+      }
+    },
+    "Chat options": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки чата"
+          }
+        }
+      }
+    },
+    "Chat unavailable": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чат недоступен"
           }
         }
       }
@@ -877,6 +937,16 @@
         }
       }
     },
+    "Copy": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать"
+          }
+        }
+      }
+    },
     "Cost": {
       "localizations": {
         "ru": {
@@ -913,6 +983,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Стоимость с человека (%@)"
+          }
+        }
+      }
+    },
+    "Couldn't change notifications": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить уведомления"
+          }
+        }
+      }
+    },
+    "Couldn't delete the message": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить сообщение"
           }
         }
       }
@@ -1107,6 +1197,26 @@
         }
       }
     },
+    "Delete for everyone": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить у всех"
+          }
+        }
+      }
+    },
+    "Delete for me": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить у меня"
+          }
+        }
+      }
+    },
     "Delete photo": {
       "localizations": {
         "ru": {
@@ -1123,6 +1233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить черновик?"
+          }
+        }
+      }
+    },
+    "Delete this message?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сообщение?"
           }
         }
       }
@@ -1237,6 +1357,16 @@
         }
       }
     },
+    "Each event has a private chat for the host and accepted players. Sign in and ask to join an event.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У каждого события есть закрытый чат для организатора и принятых игроков. Войдите и отправьте заявку на участие."
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "ru": {
@@ -1313,6 +1443,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Завершено"
+          }
+        }
+      }
+    },
+    "Ended · read-only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершено · только чтение"
           }
         }
       }
@@ -1407,6 +1547,16 @@
         }
       }
     },
+    "Event details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О событии"
+          }
+        }
+      }
+    },
     "Event ended": {
       "localizations": {
         "ru": {
@@ -1453,6 +1603,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "В этом городе пока нельзя публиковать события."
+          }
+        }
+      }
+    },
+    "Everyone accepted into this event, including players who join later, can read the whole chat history.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все принятые в событие, включая тех, кого примут позже, видят всю историю чата."
           }
         }
       }
@@ -1547,6 +1707,16 @@
         }
       }
     },
+    "For everyone: members see that a message was deleted, and anyone who read it may remember it. For me: only you stop seeing it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У всех: участники увидят, что сообщение удалено, а те, кто его прочитал, могут его помнить. У меня: перестанете видеть его только вы."
+          }
+        }
+      }
+    },
     "For players": {
       "localizations": {
         "ru": {
@@ -1563,6 +1733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "В целях безопасности выйдите и войдите снова, затем привяжите способ входа в течение 10 минут."
+          }
+        }
+      }
+    },
+    "Former member": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бывший участник"
           }
         }
       }
@@ -1917,6 +2097,16 @@
         }
       }
     },
+    "Leave SportHop?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейти из SportHop?"
+          }
+        }
+      }
+    },
     "Leave event": {
       "localizations": {
         "ru": {
@@ -1983,6 +2173,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Список"
+          }
+        }
+      }
+    },
+    "Load earlier messages": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать более ранние"
           }
         }
       }
@@ -2127,6 +2327,66 @@
         }
       }
     },
+    "Members": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Участники"
+          }
+        }
+      }
+    },
+    "Members will see that a message was deleted. Anyone who already read it may remember it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Участники увидят, что сообщение удалено. Те, кто уже прочитал его, могут его помнить."
+          }
+        }
+      }
+    },
+    "Message": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение"
+          }
+        }
+      }
+    },
+    "Message deleted": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение удалено"
+          }
+        }
+      }
+    },
+    "Message not sent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение не отправлено"
+          }
+        }
+      }
+    },
+    "Messages can be 1–2000 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение — от 1 до 2000 символов."
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "ru": {
@@ -2143,6 +2403,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сдвиньте карту, чтобы точка оказалась на месте."
+          }
+        }
+      }
+    },
+    "Mute chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключить уведомления чата"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без звука"
           }
         }
       }
@@ -2377,6 +2657,26 @@
         }
       }
     },
+    "Not sent. Check your connection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не отправлено. Проверьте подключение."
+          }
+        }
+      }
+    },
+    "Not sent. Tap to try again or delete.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не отправлено. Нажмите, чтобы повторить или удалить."
+          }
+        }
+      }
+    },
     "Notifications": {
       "localizations": {
         "ru": {
@@ -2507,6 +2807,26 @@
         }
       }
     },
+    "Only you stop seeing it, on all your devices. Others still see it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение пропадёт только у вас, на всех ваших устройствах. Остальные его по-прежнему видят."
+          }
+        }
+      }
+    },
+    "Open %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть %@"
+          }
+        }
+      }
+    },
     "Open Telegram group": {
       "localizations": {
         "ru": {
@@ -2537,12 +2857,42 @@
         }
       }
     },
+    "Open external link?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть внешнюю ссылку?"
+          }
+        }
+      }
+    },
+    "Open group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть группу"
+          }
+        }
+      }
+    },
     "Open in Maps": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Открыть в Картах"
+          }
+        }
+      }
+    },
+    "Opens the event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открывает событие"
           }
         }
       }
@@ -2733,6 +3083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Игроки"
+          }
+        }
+      }
+    },
+    "Players accepted later will also see what you post here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игроки, которых вы примете позже, тоже увидят это сообщение."
           }
         }
       }
@@ -3117,6 +3477,16 @@
         }
       }
     },
+    "Saved copy from %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённая копия от %@"
+          }
+        }
+      }
+    },
     "Says paid": {
       "localizations": {
         "ru": {
@@ -3167,6 +3537,16 @@
         }
       }
     },
+    "Send": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить"
+          }
+        }
+      }
+    },
     "Send code": {
       "localizations": {
         "ru": {
@@ -3183,6 +3563,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отправить заявку"
+          }
+        }
+      }
+    },
+    "Sending…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправка…"
+          }
+        }
+      }
+    },
+    "Sent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправлено"
           }
         }
       }
@@ -3647,6 +4047,16 @@
         }
       }
     },
+    "The event has ended. This chat is read-only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие завершилось. Чат доступен только для чтения."
+          }
+        }
+      }
+    },
     "The event has started and can't be edited.": {
       "localizations": {
         "ru": {
@@ -3667,12 +4077,52 @@
         }
       }
     },
+    "The event time changed. Check the details.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время события изменилось. Проверьте детали."
+          }
+        }
+      }
+    },
+    "The event was cancelled. This chat is read-only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие отменено. Чат доступен только для чтения."
+          }
+        }
+      }
+    },
+    "The event was updated.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие обновлено."
+          }
+        }
+      }
+    },
     "The first photo is your main photo.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Первое фото — главное."
+          }
+        }
+      }
+    },
+    "The host cancelled this event.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организатор отменил событие."
           }
         }
       }
@@ -3757,6 +4207,16 @@
         }
       }
     },
+    "The venue changed. Check the details.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место проведения изменилось. Проверьте детали."
+          }
+        }
+      }
+    },
     "The venue isn't reserved yet.": {
       "localizations": {
         "ru": {
@@ -3783,6 +4243,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот аккаунт уже используется в другом профиле SportHop."
+          }
+        }
+      }
+    },
+    "This chat is read-only now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теперь чат доступен только для чтения."
           }
         }
       }
@@ -3917,6 +4387,16 @@
         }
       }
     },
+    "This group is managed by the host, not SportHop. Leaving the event here doesn't remove you from the group or cancel an invite link you copied.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этой группой управляет организатор, а не SportHop. Если вы покинете событие здесь, вас не удалят из группы, а скопированная ссылка-приглашение продолжит работать."
+          }
+        }
+      }
+    },
     "This is a public place, like a park, pitch or sports center": {
       "localizations": {
         "ru": {
@@ -3953,6 +4433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Слишком коротко."
+          }
+        }
+      }
+    },
+    "This link was posted by a member and leaves SportHop: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эту ссылку отправил участник, она ведёт за пределы SportHop: %@"
           }
         }
       }
@@ -4097,6 +4587,16 @@
         }
       }
     },
+    "Today": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сегодня"
+          }
+        }
+      }
+    },
     "Too many attempts. Wait a minute and try again.": {
       "localizations": {
         "ru": {
@@ -4183,6 +4683,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не подтверждено"
+          }
+        }
+      }
+    },
+    "Unmute chat": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить уведомления чата"
           }
         }
       }
@@ -4533,6 +5043,16 @@
         }
       }
     },
+    "Yesterday": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вчера"
+          }
+        }
+      }
+    },
     "You can add places, but not remove them.": {
       "localizations": {
         "ru": {
@@ -4623,6 +5143,16 @@
         }
       }
     },
+    "You no longer have access to this chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У вас больше нет доступа к этому чату."
+          }
+        }
+      }
+    },
     "You reported paying": {
       "localizations": {
         "ru": {
@@ -4649,6 +5179,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вы в составе"
+          }
+        }
+      }
+    },
+    "You're no longer a member of this event, or its chat has closed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы больше не участник этого события, или его чат закрыт."
           }
         }
       }
@@ -4689,6 +5229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вы в листе ожидания"
+          }
+        }
+      }
+    },
+    "You're sending messages too fast. Wait a minute.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком много сообщений. Подождите минуту."
           }
         }
       }
