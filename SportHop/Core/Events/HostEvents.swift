@@ -275,8 +275,8 @@ protocol HostEventService: Sendable {
     /// Drafts only.
     func delete(id: String) async throws
     func editable(id: String) async throws -> HostEvent
-    /// Drafts and upcoming hosted events.
-    func hosting() async throws -> [HostEvent]
+    /// `POST /v1/events/:id/duplicate`: a new private draft with descriptive fields and venue only.
+    func duplicate(id: String, idempotencyKey: UUID) async throws -> HostEvent
     func venues(cityID: String, search: String?) async throws -> [Venue]
 }
 
@@ -328,8 +328,10 @@ struct LiveHostEventService: HostEventService {
         return envelope.data
     }
 
-    func hosting() async throws -> [HostEvent] {
-        let envelope: APIEnvelope<[HostEvent]> = try await client.get("v1/me/events", query: [.init(name: "section", value: "hosting")])
+    func duplicate(id: String, idempotencyKey: UUID) async throws -> HostEvent {
+        let envelope: APIEnvelope<HostEvent> = try await client.send(
+            "v1/events/\(id)/duplicate", method: "POST", body: [String: String](),
+            headers: ["Idempotency-Key": idempotencyKey.uuidString.lowercased()])
         return envelope.data
     }
 
@@ -348,7 +350,7 @@ struct UnconfiguredHostEventService: HostEventService {
     func cancel(id: String, reason: String) async throws -> HostEvent { throw APIError.notConfigured }
     func delete(id: String) async throws { throw APIError.notConfigured }
     func editable(id: String) async throws -> HostEvent { throw APIError.notConfigured }
-    func hosting() async throws -> [HostEvent] { throw APIError.notConfigured }
+    func duplicate(id: String, idempotencyKey: UUID) async throws -> HostEvent { throw APIError.notConfigured }
     func venues(cityID: String, search: String?) async throws -> [Venue] { throw APIError.notConfigured }
 }
 

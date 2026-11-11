@@ -292,7 +292,7 @@ select pg_temp.check(pg_temp.err(public.api_event_cancel(
 -- Hosting list ------------------------------------------------------------------------------------
 select pg_temp.check((select bool_and(i->>'status' in ('draft', 'published')) and count(*) > 0
     from jsonb_array_elements(public.api_me_events('hosting')->'data') i), 'hosting lists drafts and upcoming events');
-select pg_temp.check(pg_temp.err(public.api_me_events('past')) = 'VALIDATION', 'other sections come later');
+select pg_temp.check(pg_temp.err(public.api_me_events('archive')) = 'VALIDATION', 'unknown sections are rejected');
 
 -- Publication limit -------------------------------------------------------------------------------
 select pg_temp.act_as((select id from t where name = 'busy'));

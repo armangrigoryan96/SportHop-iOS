@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Membership states from the server. Requests still open at the start time come back as
 /// `expired`.
-enum MembershipStatus: String, Decodable, Sendable {
+enum MembershipStatus: String, Codable, Sendable {
     case pending, waitlisted, accepted, declined, removed, left, expired
 }
 
@@ -13,6 +13,19 @@ enum PaymentStatus: String, Codable, Sendable {
     case unconfirmed
     case participantReported = "participant_reported"
     case hostConfirmed = "host_confirmed"
+}
+
+/// Host-entered after the event, seen only by the host and the player. Never inferred from
+/// acceptance and never a public score.
+enum AttendanceStatus: String, Codable, Sendable {
+    case unknown, attended
+    case noShow = "no_show"
+}
+
+/// The private "Would you play with this group again?" answer.
+enum FeedbackAnswer: String, Codable, Sendable {
+    case yes, skip
+    case notAgain = "no"
 }
 
 /// Answer of the join commands: the caller's membership and fresh counts.
@@ -90,23 +103,6 @@ struct JoinRequestList: Decodable, Equatable, Sendable {
     }
 }
 
-/// `GET /v1/me/events?section=joined`: an event the caller asked to join or is going to.
-struct JoinedEvent: Decodable, Equatable, Identifiable, Sendable {
-    let event: EventSummary
-    let membershipStatus: MembershipStatus
-
-    var id: String { event.id }
-
-    private enum CodingKeys: String, CodingKey {
-        case membershipStatus = "membership_status"
-    }
-
-    init(from decoder: Decoder) throws {
-        event = try EventSummary(from: decoder)
-        membershipStatus = try decoder.container(keyedBy: CodingKeys.self).decode(MembershipStatus.self, forKey: .membershipStatus)
-    }
-}
-
 enum MemberDecision: String, Encodable, Sendable {
     case accept, decline, remove
 }
@@ -119,9 +115,8 @@ protocol MembershipService: Sendable {
     func leave(eventID: String) async throws -> Membership
     /// `PATCH /v1/events/:id/payments/:user_id` with `participant_reported`, for the caller.
     func reportPaid(eventID: String, userID: String) async throws -> PaymentRecord
-    /// Open requests and accepted places, soonest first.
-    func joined() async throws -> [JoinedEvent]
-
+    /// `POST /v1/events/:id/feedback`; the first answer stands.
+    func answerFeedback(eventID: String, _ answer: FeedbackAnswer) async throws -> FeedbackAnswer
     // Host
     func requests(eventID: String) async throws -> JoinRequestList
     /// `POST /v1/events/:id/members/:user_id/decision`; remove needs a short reason.
@@ -130,6 +125,8 @@ protocol MembershipService: Sendable {
     func payments(eventID: String) async throws -> [PaymentRecord]
     /// `unconfirmed` or `host_confirmed`.
     func setPayment(eventID: String, userID: String, _ status: PaymentStatus) async throws -> PaymentRecord
+    /// `PATCH /v1/events/:id/attendance`, from the end until seven days later.
+    func markAttendance(eventID: String, userID: String, _ status: AttendanceStatus) async throws -> AttendanceStatus
 }
 
 struct LiveMembershipService: MembershipService {
@@ -144,6 +141,24 @@ struct LiveMembershipService: MembershipService {
     }
 
     private struct EmptyBody: Encodable {}
+
+    private struct FeedbackBody: Codable {
+        let answer: FeedbackAnswer
+    }
+
+    private struct AttendanceBody: Encodable {
+        let userID: String
+        let attendance: AttendanceStatus
+
+        enum CodingKeys: String, CodingKey {
+            case attendance
+            case userID = "user_id"
+        }
+    }
+
+    private struct AttendanceAnswer: Decodable {
+        let attendance: AttendanceStatus
+    }
 
     private struct DecisionBody: Encodable {
         let decision: MemberDecision
@@ -166,9 +181,15 @@ struct LiveMembershipService: MembershipService {
         return envelope.data
     }
 
-    func joined() async throws -> [JoinedEvent] {
-        let envelope: APIEnvelope<[JoinedEvent]> = try await client.get("v1/me/events", query: [.init(name: "section", value: "joined")])
-        return envelope.data
+    func answerFeedback(eventID: String, _ answer: FeedbackAnswer) async throws -> FeedbackAnswer {
+        let envelope: APIEnvelope<FeedbackBody> = try await client.post("v1/events/\(eventID)/feedback", body: FeedbackBody(answer: answer))
+        return envelope.data.answer
+    }
+
+    func markAttendance(eventID: String, userID: String, _ status: AttendanceStatus) async throws -> AttendanceStatus {
+        let envelope: APIEnvelope<AttendanceAnswer> = try await client.send(
+            "v1/events/\(eventID)/attendance", method: "PATCH", body: AttendanceBody(userID: userID, attendance: status))
+        return envelope.data.attendance
     }
 
     func requests(eventID: String) async throws -> JoinRequestList {
@@ -198,13 +219,16 @@ struct UnconfiguredMembershipService: MembershipService {
     func request(eventID: String, note: String) async throws -> Membership { throw APIError.notConfigured }
     func leave(eventID: String) async throws -> Membership { throw APIError.notConfigured }
     func reportPaid(eventID: String, userID: String) async throws -> PaymentRecord { throw APIError.notConfigured }
-    func joined() async throws -> [JoinedEvent] { throw APIError.notConfigured }
     func requests(eventID: String) async throws -> JoinRequestList { throw APIError.notConfigured }
     func decide(eventID: String, userID: String, _ decision: MemberDecision, reason: String?) async throws -> Membership {
         throw APIError.notConfigured
     }
     func payments(eventID: String) async throws -> [PaymentRecord] { throw APIError.notConfigured }
     func setPayment(eventID: String, userID: String, _ status: PaymentStatus) async throws -> PaymentRecord {
+        throw APIError.notConfigured
+    }
+    func answerFeedback(eventID: String, _ answer: FeedbackAnswer) async throws -> FeedbackAnswer { throw APIError.notConfigured }
+    func markAttendance(eventID: String, userID: String, _ status: AttendanceStatus) async throws -> AttendanceStatus {
         throw APIError.notConfigured
     }
 }
@@ -240,6 +264,9 @@ enum MembershipMessages {
         case .conflict("NOT_A_MEMBER"): "Only accepted players can do this."
         case .conflict("NOT_A_REQUEST"): "This request is no longer open."
         case .conflict("MEMBER_UNAVAILABLE"): "This player can't join right now."
+        case .conflict("EVENT_NOT_ENDED"): "Mark attendance after the event ends."
+        case .conflict("ATTENDANCE_CLOSED"): "Attendance can be marked for 7 days after the event."
+        case .conflict("FEEDBACK_CLOSED"): "This question is closed."
         case .forbidden("PROFILE_INCOMPLETE"): "Complete your profile, including an approved photo, to join events."
         case .forbidden("ACCOUNT_NOT_ACTIVE"): "Your account can't do this right now."
         case .validation(_, let fields) where fields["reason"] != nil: "Give a short reason (up to 200 characters)."

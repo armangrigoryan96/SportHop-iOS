@@ -269,6 +269,10 @@ test("event authoring routes need a session and call the database as the host", 
     ["DELETE", `/v1/events/${id}`],
     ["GET", "/v1/me/events?section=hosting"],
     ["GET", "/v1/venues?city_id=tbilisi&q=park"],
+    ["GET", "/v1/me/events?section=past&cursor=abc"],
+    ["PATCH", `/v1/events/${id}/attendance`, `{"user_id":"${key}","attendance":"no_show"}`],
+    ["POST", `/v1/events/${id}/feedback`, '{"answer":"yes"}'],
+    ["POST", `/v1/events/${id}/duplicate`, "{}"],
   ];
   for (const [method, path, body] of routes) {
     const headers = { "Idempotency-Key": key };
@@ -282,9 +286,24 @@ test("event authoring routes need a session and call the database as the host", 
     ["api_event_publish", { p_event_id: id, p_expected_version: 2 }, "good"],
     ["api_event_cancel", { p_event_id: id, p_reason: "Rain" }, "good"],
     ["api_event_delete", { p_event_id: id }, "good"],
-    ["api_me_events", { p_section: "hosting" }, "good"],
+    ["api_me_events", { p_section: "hosting", p_cursor: null }, "good"],
     ["api_venues", { p_city_id: "tbilisi", p_q: "park" }, "good"],
+    ["api_me_events", { p_section: "past", p_cursor: "abc" }, "good"],
+    ["api_event_attendance", { p_event_id: id, p_user_id: key, p_attendance: "no_show" }, "good"],
+    ["api_event_feedback", { p_event_id: id, p_answer: "yes" }, "good"],
+    ["api_event_duplicate", { p_event_id: id, p_idempotency_key: key }, "good"],
   ]);
+});
+
+test("attendance needs a member UUID, duplicate an idempotency key", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend();
+  const mark = await send(backend, request("PATCH", `/v1/events/${id}/attendance`, { token: "good", body: '{"user_id":"x","attendance":"attended"}' }));
+  assert.equal(mark.status, 400);
+  assert.equal(mark.body.error.field_errors.user_id, "invalid");
+  const copy = await send(backend, request("POST", `/v1/events/${id}/duplicate`, { token: "good", body: "{}" }));
+  assert.equal(copy.status, 400);
+  assert.equal(calls.length, 0);
 });
 
 test("create needs a UUID idempotency key; wrong methods are not found", async () => {

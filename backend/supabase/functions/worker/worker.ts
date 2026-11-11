@@ -6,7 +6,7 @@ export type OutboxStore = {
   claim(limit: number): Promise<OutboxRow[]>;
   complete(id: string, attempt: number): Promise<void>;
   fail(id: string, attempt: number, error: string): Promise<void>;
-  /** Time-based state changes that queue their own outbox rows (requests expire at the start). */
+  /** Time-based state changes that queue their own outbox rows (requests expire at the start, events complete at the end). */
   housekeeping?(): Promise<void>;
 };
 

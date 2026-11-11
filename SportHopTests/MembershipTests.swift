@@ -66,14 +66,6 @@ struct MembershipTests {
         #expect(payments.first?.membershipStatus == .left && payments.first?.status == .hostConfirmed)
     }
 
-    @Test func decodesJoinedEvents() throws {
-        let item = EventDetailDecodingTests.guestJSON
-            .replacingOccurrences(of: #"{"data":{"#, with: #"{"data":[{"membership_status":"waitlisted","#)
-            .replacingOccurrences(of: #""participant_count":3}}"#, with: #""participant_count":3}]}"#)
-        let joined = try APIClient.decoder.decode(APIEnvelope<[JoinedEvent]>.self, from: Data(item.utf8)).data
-        #expect(joined.first?.membershipStatus == .waitlisted && joined.first?.event.venueName == "Vake Park pitch")
-    }
-
     @Test func formErrorsNameTheLimit() {
         #expect(EventMessages.field("length", in: "description") == "Write at least 20 characters.")
         #expect(EventMessages.field("length", in: "equipment_notes") == "Check the length of this text.")

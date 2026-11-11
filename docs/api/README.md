@@ -77,7 +77,7 @@ Returns the updated `/v1/me`. Errors: 400 `field_errors`, 403 `AGE_REQUIREMENT_N
 - `DELETE /v1/events/:id` deletes drafts only (409 `EVENT_NOT_DRAFT`).
 - `GET /v1/events/:id/edit` returns the editor view, including private fields and
   `locked`/`editable`.
-- `GET /v1/me/events?section=hosting` lists drafts plus upcoming hosted events.
+- `GET /v1/me/events?section=hosting` lists drafts plus upcoming hosted events (cards since SC-07).
 - `GET /v1/venues?city_id=&q=` lists curated venues plus the caller's own earlier pins.
 
 Fields: `title` (5–80), `description` (20–2000), `sport_id`, `city_id`, and `venue` as either
@@ -121,11 +121,44 @@ state without a second notification.
 - `PATCH /v1/events/:id/payments/:user_id` takes `{status}`. The host may set `unconfirmed` or
   `host_confirmed`. The participant may set only their own record to `participant_reported`, and
   409 `PAYMENT_CONFIRMED` stops them overwriting the host's confirmation.
-- `GET /v1/me/events?section=joined` lists upcoming events with `membership_status`:
-  pending/waitlisted before the start, accepted until the end.
 
 `GET /v1/events/:id` now also returns `private` (`payment_instructions`, `external_group_type`,
 `external_group_url`) for the host and accepted members only, plus `viewer.membership_status`,
 `viewer.payment_status` (own) and `viewer.request_count` (host). Open requests turn `expired`
 at the start time. Payment status is coordination only, never bank verification, and attendance
 is a separate field.
+
+## My events, attendance, feedback and duplicate — signed in (SC-07)
+
+- `GET /v1/me/events?section=upcoming|hosting|past|hosted_past&cursor=` returns cards. The server
+  decides which tab each event goes in, and every event appears in exactly one:
+  - `upcoming`: participant places that are accepted until the end, or pending/waitlisted until
+    the start. Soonest first.
+  - `hosting`: drafts (last edited first), then the host's own events until the end. Comes whole,
+    with no cursor.
+  - `past`: everything else, latest first. That is ended or cancelled events, plus declined,
+    removed, left (also a withdrawn future event) and expired memberships.
+  - `hosted_past`: only the caller's own hosted history.
+
+  Pages hold 20 cards, with `next_cursor` while more remain. A card is the Discover event JSON
+  plus `role` (host|participant), `membership_status`, `phase`
+  (draft|upcoming|in_progress|ended|cancelled), `cancelled_at`, `updated_at`, `request_count` and
+  `attendance_open` (host only), `attendance` (the caller's own mark, null while unknown) and
+  `feedback` (open|answered|null). Drafts may have null title, times, sport and venue.
+- `PATCH /v1/events/:id/attendance` takes `{user_id, attendance: attended|no_show|unknown}`. It is
+  for the host only, for accepted participants, from the end until 7 days later. Errors are 409
+  `EVENT_NOT_ENDED`, `ATTENDANCE_CLOSED` and `EVENT_CANCELLED`; anyone else gets 404. Every change
+  is audited. A mark never touches payment records, and there is no public score.
+- `POST /v1/events/:id/feedback` takes `{answer: yes|no|skip}`, answering "Would you play with
+  this group again?". It is for accepted participants after the end (up to 30 days; otherwise 409
+  `FEEDBACK_CLOSED`). The first answer stands, and repeating returns it. Answers are stored for
+  aggregate product feedback only.
+- `POST /v1/events/:id/duplicate` (host only, `Idempotency-Key` header) returns a new draft in
+  the editor view. It copies the descriptive public fields and the venue. It clears start/end,
+  resets booking to `not_yet_reserved` (unless `not_needed`) and clears payment instructions and
+  the group link. Members, messages and payment records are not copied. A retry with the same key
+  returns the same draft.
+
+`GET /v1/events/:id` now also returns `roster[].attendance` (host view only),
+`viewer.attendance_open` (host), `viewer.attendance` (own mark) and `viewer.feedback`. Events end
+at their end time. A worker later saves `completed`, but nothing waits for it.

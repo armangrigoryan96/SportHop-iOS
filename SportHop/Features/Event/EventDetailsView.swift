@@ -154,6 +154,7 @@ private struct EventDetailsContent: View {
                 }
 
                 hostRow
+                PostEventSection(event: event, onChanged: onChanged)
                 MemberPrivateSection(event: event, onChanged: onChanged)
                 venue
                 costs
@@ -289,11 +290,12 @@ private struct EventDetailsContent: View {
     // MARK: Participants
 
     private var participants: some View {
-        section("Who's going") {
+        section(event.viewer.action == .ended ? "Who was there" : "Who's going") {
             VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 Text(event.spotsLeft > 0 ? "\(event.participantCount) of \(event.capacity) places taken" : "Full")
                     .font(Theme.Fonts.body)
-                if event.viewer.action == .manage {
+                // After the end the host still comes here to mark attendance.
+                if event.viewer.action == .manage || event.viewer.attendanceOpen == true {
                     manageLink
                 }
                 if let roster = event.roster {
@@ -327,7 +329,11 @@ private struct EventDetailsContent: View {
     private var manageLink: some View {
         NavigationLink { ManageMembersView(event: event, onChanged: onChanged) } label: {
             HStack {
-                Label("Requests and players", systemImage: "person.2")
+                if event.viewer.action == .manage {
+                    Label("Requests and players", systemImage: "person.2")
+                } else {
+                    Label("Mark attendance", systemImage: "checklist")
+                }
                 Spacer(minLength: 0)
                 if let count = event.viewer.requestCount, count > 0 {
                     Text(verbatim: "\(count)")

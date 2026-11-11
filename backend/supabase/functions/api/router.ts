@@ -223,11 +223,55 @@ async function route(ctx: Context): Promise<Response> {
     }, session.token));
   }
 
+  // After the event (SC-07): host-entered attendance and the private "play again?" answer.
+  const attendance = path.match(new RegExp(`^/v1/events/(${UUID})/attendance$`, "i"));
+  if (attendance && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const userId = typeof body.user_id === "string" && new RegExp(`^${UUID}$`, "i").test(body.user_id) ? body.user_id : null;
+    if (!userId) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid user_id", field_errors: { user_id: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_attendance", {
+      p_event_id: attendance[1], p_user_id: userId,
+      p_attendance: typeof body.attendance === "string" ? body.attendance : null,
+    }, session.token));
+  }
+
+  const feedback = path.match(new RegExp(`^/v1/events/(${UUID})/feedback$`, "i"));
+  if (feedback && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_feedback", {
+      p_event_id: feedback[1], p_answer: typeof body.answer === "string" ? body.answer : null,
+    }, session.token));
+  }
+
+  // A retried duplicate with the same Idempotency-Key returns the same draft.
+  const duplicate = path.match(new RegExp(`^/v1/events/(${UUID})/duplicate$`, "i"));
+  if (duplicate && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const key = request.headers.get("Idempotency-Key")?.trim() ?? "";
+    if (!new RegExp(`^${UUID}$`, "i").test(key)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Idempotency-Key header must be a UUID" });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_duplicate", { p_event_id: duplicate[1], p_idempotency_key: key }, session.token));
+  }
+
   if (path === "/v1/me/events" && method === "GET") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
-    const section = new URL(request.url).searchParams.get("section");
-    return fromRpc(ctx, await ctx.backend.rpc("api_me_events", { p_section: section }, session.token));
+    const params = new URL(request.url).searchParams;
+    const result = await ctx.backend.rpc("api_me_events", {
+      p_section: params.get("section"), p_cursor: params.get("cursor"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
   }
 
   if (path === "/v1/venues" && method === "GET") {

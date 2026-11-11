@@ -6,11 +6,13 @@ struct SportHopApp: App {
     @State private var session: AuthSession
     @State private var gate: ProtectedActionGate
     @State private var network = NetworkMonitor()
-    @State private var configStore = ConfigStore(service: AppEnvironment.current.makeConfigService())
+    @State private var configStore = ConfigStore(service: AppEnvironment.current.makeConfigService(),
+                                                  cacheURL: ConfigStore.defaultCacheURL)
     @State private var analytics: Analytics
     private let eventService: EventService
     private let hostEventService: HostEventService
     private let membershipService: MembershipService
+    private let myEventsService: MyEventsService
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
@@ -23,6 +25,7 @@ struct SportHopApp: App {
         eventService = environment.makeEventService(auth: auth)
         hostEventService = environment.makeHostEventService(auth: auth)
         membershipService = environment.makeMembershipService(auth: auth)
+        myEventsService = environment.makeMyEventsService(auth: auth)
         _analytics = State(initialValue: Analytics(sink: environment.makeAnalyticsSink(tokenProvider: { await auth.accessToken() })))
         GoogleSignInFlow.configure(clientID: environment.googleClientID)
         session.privateData.register("google-sdk", purge: { GoogleSignInFlow.signOut() })
@@ -42,6 +45,7 @@ struct SportHopApp: App {
                 .environment(\.eventService, eventService)
                 .environment(\.hostEventService, hostEventService)
                 .environment(\.membershipService, membershipService)
+                .environment(\.myEventsService, myEventsService)
                 .environment(\.locale, language.locale())
                 .onOpenURL { url in
                     _ = GIDSignIn.sharedInstance.handle(url)
@@ -61,6 +65,9 @@ struct SportHopApp: App {
             if phase == .background {
                 Task { await analytics.flush() }
             }
+        }
+        .onChange(of: network.isOnline) { _, online in
+            if online { Task { await configStore.refreshIfStale() } }
         }
     }
 }

@@ -41,7 +41,7 @@ final class PrivateDataRegistry {
     }
 
     /// Put per-account files (downloaded photos etc.) under this folder.
-    static var privateCacheDirectory: URL {
+    nonisolated static var privateCacheDirectory: URL {
         URL.cachesDirectory.appending(path: "account", directoryHint: .isDirectory)
     }
 }

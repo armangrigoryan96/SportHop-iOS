@@ -3,6 +3,7 @@ import SwiftUI
 /// The host's roster tools: open requests (accept or decline), accepted players (remove with a
 /// short reason) and, for paid events, a private payment column. Declines carry no reason, and a
 /// removal reason stays with the host. Payment marks are the host's word, not bank verification.
+/// After the end, a separate Attendance section lets the host mark who came, for seven days.
 struct ManageMembersView: View {
     let event: EventDetail
     /// Called after any change, so the event screen reloads too.
@@ -12,6 +13,8 @@ struct ManageMembersView: View {
     @Environment(\.eventService) private var eventService
     @State private var requests: JoinRequestList?
     @State private var roster: [EventDetail.Member] = []
+    /// Fresh details; the passed-in event may be older (attendance, ended state).
+    @State private var detail: EventDetail?
     @State private var payments: [PaymentRecord] = []
     @State private var loadFailed = false
     @State private var busyUserID: String?
@@ -19,6 +22,8 @@ struct ManageMembersView: View {
     @State private var message: LocalizedStringKey?
 
     private var isPaid: Bool { event.paymentMode != .free }
+    private var current: EventDetail { detail ?? event }
+    private var isOver: Bool { current.viewer.action == .ended || current.viewer.action == .cancelled }
 
     var body: some View {
         List {
@@ -27,7 +32,10 @@ struct ManageMembersView: View {
                     Text("\(requests.participantCount) of \(requests.capacity) places taken")
                         .foregroundStyle(Theme.Colors.textMuted)
                 }
-                requestSection(requests)
+                if !isOver { requestSection(requests) }
+                if current.viewer.attendanceOpen == true || roster.contains(where: { ($0.attendance ?? .unknown) != .unknown }) {
+                    attendanceSection
+                }
                 playersSection
                 if isPaid { formerPlayersSection }
             } else if loadFailed {
@@ -92,10 +100,12 @@ struct ManageMembersView: View {
                     }
                 }
                 .swipeActions {
-                    Button("Remove", role: .destructive) { removing = member }
+                    if !isOver { Button("Remove", role: .destructive) { removing = member } }
                 }
                 .contextMenu {
-                    Button("Remove from event", systemImage: "person.badge.minus", role: .destructive) { removing = member }
+                    if !isOver {
+                        Button("Remove from event", systemImage: "person.badge.minus", role: .destructive) { removing = member }
+                    }
                 }
             }
             if roster.allSatisfy(\.isHost) {
@@ -106,11 +116,66 @@ struct ManageMembersView: View {
             Text("Going")
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Spacing.tiny) {
-                Text("Swipe left to remove a player.")
+                if !isOver { Text("Swipe left to remove a player.") }
                 if isPaid {
                     Text("Only you see this payment column. Confirm what you received; SportHop doesn't verify bank transfers.")
                 }
             }
+        }
+    }
+
+    /// Who came, marked by the host. Starts unknown; acceptance alone says nothing about it.
+    private var attendanceSection: some View {
+        Section {
+            ForEach(roster.filter { !$0.isHost }) { member in
+                HStack(spacing: Theme.Spacing.small) {
+                    MemberAvatar(photoID: member.photoID, name: member.displayName, size: 36)
+                    Text(verbatim: member.displayName)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    attendanceMenu(member)
+                }
+            }
+        } header: {
+            Text("Attendance")
+        } footer: {
+            if current.viewer.attendanceOpen == true {
+                Text("You can mark who came for 7 days after the event. Only you and the player see it. It doesn't change payments.")
+            } else {
+                Text("Marking closed 7 days after the event.")
+            }
+        }
+    }
+
+    private func attendanceMenu(_ member: EventDetail.Member) -> some View {
+        let status = member.attendance ?? .unknown
+        return Menu {
+            Button("Attended", systemImage: "checkmark.circle") { Task { await mark(member.userID, .attended) } }
+            Button("No-show", systemImage: "xmark.circle") { Task { await mark(member.userID, .noShow) } }
+            Button("Not marked", systemImage: "circle.dashed") { Task { await mark(member.userID, .unknown) } }
+        } label: {
+            Label(Self.attendanceTitle(status), systemImage: Self.attendanceIcon(status))
+                .font(Theme.Fonts.caption)
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(status == .unknown ? Theme.Colors.textMuted : Theme.Colors.primary)
+        }
+        .disabled(busyUserID == member.userID || current.viewer.attendanceOpen != true)
+    }
+
+    static func attendanceTitle(_ status: AttendanceStatus) -> LocalizedStringKey {
+        switch status {
+        case .unknown: "Not marked"
+        case .attended: "Attended"
+        case .noShow: "No-show"
+        }
+    }
+
+    static func attendanceIcon(_ status: AttendanceStatus) -> String {
+        switch status {
+        case .unknown: "circle.dashed"
+        case .attended: "checkmark.circle"
+        case .noShow: "xmark.circle"
         }
     }
 
@@ -168,7 +233,9 @@ struct ManageMembersView: View {
             async let detail = eventService.event(id: event.id)
             let records = isPaid ? try await service.payments(eventID: event.id) : []
             requests = try await list
-            roster = try await detail.roster ?? []
+            let fresh = try await detail
+            self.detail = fresh
+            roster = fresh.roster ?? []
             payments = records
             loadFailed = false
         } catch {
@@ -181,6 +248,18 @@ struct ManageMembersView: View {
         defer { busyUserID = nil }
         do {
             _ = try await service.decide(eventID: event.id, userID: userID, decision, reason: reason)
+        } catch {
+            message = MembershipMessages.command(error)
+        }
+        await load()
+        onChanged()
+    }
+
+    private func mark(_ userID: String, _ status: AttendanceStatus) async {
+        busyUserID = userID
+        defer { busyUserID = nil }
+        do {
+            _ = try await service.markAttendance(eventID: event.id, userID: userID, status)
         } catch {
             message = MembershipMessages.command(error)
         }
