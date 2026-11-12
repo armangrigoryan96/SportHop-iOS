@@ -14,6 +14,7 @@ struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(NetworkMonitor.self) private var network
     @Environment(AuthSession.self) private var session
+    @Environment(Analytics.self) private var analytics
     @State private var model: ConversationModel?
     @State private var event: EventDetail?
     @State private var showsMembers = false
@@ -100,7 +101,11 @@ struct ConversationView: View {
             }
         }
         .task {
-            if model == nil { model = ConversationModel(eventID: eventID, service: service) }
+            if model == nil {
+                let created = ConversationModel(eventID: eventID, service: service)
+                created.onSendFailed = { [analytics, eventID] in analytics.track(.messageSendFailed, eventID: eventID) }
+                model = created
+            }
             await reload()
             await model?.loadMuted()
         }
@@ -149,6 +154,7 @@ private struct ConversationContent: View {
     @State private var draft = ""
     @State private var pendingLink: URL?
     @State private var deleting: ChatMessage?
+    @State private var reporting: ReportTarget?
     @State private var failedAction: OutgoingMessage?
     @State private var deleteFailed = false
     @FocusState private var composerFocused: Bool
@@ -173,7 +179,8 @@ private struct ConversationContent: View {
                             MessageRow(message: message,
                                        showsAuthor: index == 0 || group.messages[index - 1].author?.id != message.author?.id
                                            || group.messages[index - 1].kind == .system,
-                                       onDelete: { deleting = message })
+                                       onDelete: { deleting = message },
+                                       onReport: { reporting = ReportTarget(kind: .message, id: message.id) })
                                 .id(message.id)
                         }
                     }
@@ -198,6 +205,9 @@ private struct ConversationContent: View {
             return .handled
         })
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .sheet(item: $reporting) { target in
+            NavigationStack { ReportView(target: target) }
+        }
         .confirmationDialog(Text("Open external link?"), isPresented: Binding(
             get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } }),
             titleVisibility: .visible, presenting: pendingLink) { url in

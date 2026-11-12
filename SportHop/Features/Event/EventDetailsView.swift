@@ -18,6 +18,8 @@ struct EventDetailsView: View {
     @State private var leaving: EventDetail?
     @State private var leaveError: LocalizedStringKey?
     @State private var showsChat = false
+    @State private var reporting: ReportTarget?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         LoadStateView(
@@ -44,6 +46,14 @@ struct EventDetailsView: View {
                     }
                 }
             }
+            if case .loaded(let event) = state, session.isSignedIn, !event.viewer.isHost, event.status != .draft {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Report event", systemImage: "flag") { reporting = ReportTarget(kind: .event, id: event.id) }
+                }
+            }
+        }
+        .sheet(item: $reporting) { target in
+            NavigationStack { ReportView(target: target) }
         }
         .navigationDestination(isPresented: $showsChat) {
             ConversationView(eventID: eventID)
@@ -85,6 +95,12 @@ struct EventDetailsView: View {
             Text(manageError ?? "")
         }
         .task { await load() }
+        // Blocking the host makes this event unavailable: close it together with the profile.
+        .environment(\.closeAfterBlocking) { userID in
+            guard case .loaded(let event) = state, event.host.id == userID else { return false }
+            dismiss()
+            return true
+        }
         .refreshable { await load() }
         .onChange(of: session.isSignedIn) { _, _ in Task { await load() } }
     }
@@ -95,16 +111,6 @@ struct EventDetailsView: View {
         case .waitlisted: "Leave the waitlist?"
         default: "Withdraw your request?"
         }
-    }
-
-    /// Leaving never resets a payment: settling up stays between the player and the host.
-    static func leaveMessage(_ event: EventDetail) -> LocalizedStringKey {
-        guard event.viewer.action == .openChat else { return "You can send a new request later if places remain." }
-        if event.viewer.paymentStatus == .hostConfirmed {
-            // swiftlint:disable:next line_length
-            return "The host confirmed your payment. Any refund is between you and the host. You'll lose access to the chat and payment details."
-        }
-        return "Your place goes to someone else. You'll lose access to the chat and payment details."
     }
 
     /// Takes the event from the dialog: closing the dialog has already cleared `leaving`.
@@ -156,7 +162,7 @@ private struct EventDetailsContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.large) {
                 if event.status == .cancelled {
-                    cancelledNotice
+                    CancelledEventNotice(event: event)
                 }
                 SportArtwork(sportID: event.sportID)
 
@@ -169,6 +175,9 @@ private struct EventDetailsContent: View {
                     EventTimeLabel(start: event.startAt, end: event.endAt, eventTimeZone: event.eventTimeZone)
                 }
 
+                if event.viewer.blockedMemberPresent == true {
+                    BlockedMemberNotice()
+                }
                 hostRow
                 PostEventSection(event: event, onChanged: onChanged)
                 MemberPrivateSection(event: event, onChanged: onChanged)
@@ -195,21 +204,6 @@ private struct EventDetailsContent: View {
 
     private var sportName: String {
         configStore.config?.sports.first { $0.id == event.sportID }?.names.name(for: locale) ?? event.sportID
-    }
-
-    private var cancelledNotice: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-            Label("This event was cancelled", systemImage: "xmark.circle")
-                .font(Theme.Fonts.headline)
-            if let reason = event.cancelReason {
-                TranslatableText(text: reason)
-            }
-            Text("Refunds are arranged with the organizer.")
-                .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     // MARK: Host

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jpeg } from "./jpeg_fixture.ts";
-import { type Backend, handle, lastAuthenticatedAt, MAX_BODY_BYTES, type RpcResult } from "./router.ts";
+import { type Backend, handle, lastAuthenticatedAt, MAX_BODY_BYTES, type RpcResult, textRejection } from "./router.ts";
 
 const NOW = new Date("2026-11-05T12:00:00Z");
 const nowSeconds = NOW.getTime() / 1000;
@@ -13,7 +13,8 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
   const removed: string[] = [];
   const backend: Backend = {
     async verifyToken(token) {
-      return token === "good" ? { userId: "u1", claims: { amr: [{ method: "otp", timestamp: authAt }] } } : null;
+      if (token === "mfa") return { userId: "u1", claims: { aal: "aal2", amr: [{ method: "totp", timestamp: authAt }] } };
+      return token === "good" ? { userId: "u1", claims: { aal: "aal1", amr: [{ method: "otp", timestamp: authAt }] } } : null;
     },
     async rpc(fn, args, token) {
       calls.push({ fn, args, token });
@@ -23,6 +24,9 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       calls.push({ fn, args, token: "service" });
       return results[fn] ?? { data: { fn } };
     },
+    async signOutEverywhere(token) {
+      calls.push({ fn: "signOutEverywhere", args: {}, token });
+    },
     photos: {
       async uploadUrl(key) { return `https://upload/${key}`; },
       async download(key) { return files.get(key) ?? null; },
@@ -30,6 +34,7 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       async remove(keys) { removed.push(...keys); keys.forEach((k) => files.delete(k)); },
       async signedUrl(key, seconds) { return `https://signed/${key}?ttl=${seconds}`; },
     },
+    adminOrigins: ["http://localhost:5180"],
   };
   return { backend, calls, files, removed };
 }
@@ -429,4 +434,166 @@ test("marking read rejects ids that are not UUIDs before the database", async ()
     assert.equal((await send(backend, request("PATCH", "/v1/me/notifications/read", { token: "good", body }))).status, 400, body);
   }
   assert.equal(calls.length, 0);
+});
+
+test("safety routes need a session and pass targets and reasons to the database", async () => {
+  const { backend, calls } = fakeBackend();
+  const id = "33333333-3333-4333-8333-333333333333";
+  const routes: [string, string, string?][] = [
+    ["POST", "/v1/reports", `{"target_type":"message","target_id":"${id}","reason":"spam","explanation":"ads"}`],
+    ["GET", "/v1/me/reports"],
+    ["GET", "/v1/me/blocks"],
+    ["POST", `/v1/me/blocks/${id}`],
+    ["DELETE", `/v1/me/blocks/${id}`],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
+    ["api_report_create", { p_target_type: "message", p_target_id: id, p_reason: "spam", p_explanation: "ads" }, "good"],
+    ["api_me_reports", {}, "good"],
+    ["api_me_blocks", {}, "good"],
+    ["api_block", { p_user_id: id }, "good"],
+    ["api_unblock", { p_user_id: id }, "good"],
+  ]);
+  const bad = await send(backend, request("POST", "/v1/reports", { token: "good", body: '{"target_type":"user","target_id":"nope","reason":"spam"}' }));
+  assert.equal(bad.status, 400);
+  assert.equal(calls.length, 5);
+});
+
+test("deleting the account needs a recent sign-in, then revokes every session", async () => {
+  const stale = fakeBackend({}, nowSeconds - 11 * 60);
+  const refused = await send(stale.backend, request("POST", "/v1/me/delete-account", { token: "good" }));
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.error.code, "REAUTHENTICATION_REQUIRED");
+  assert.equal(stale.calls.length, 0);
+
+  const { backend, calls } = fakeBackend({ account_deletion_request: { data: { state: "deletion_requested" } } });
+  assert.equal((await send(backend, request("POST", "/v1/me/delete-account"))).status, 401);
+  const done = await send(backend, request("POST", "/v1/me/delete-account", { token: "good" }));
+  assert.equal(done.status, 200);
+  assert.deepEqual(done.body, { data: { state: "deletion_requested" } });
+  assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
+    ["account_deletion_request", { p_user_id: "u1" }, "service"],
+    ["signOutEverywhere", {}, "good"],
+  ]);
+});
+
+test("moderator routes need a session with a second factor", async () => {
+  const { backend, calls } = fakeBackend();
+  assert.equal((await send(backend, request("GET", "/v1/admin/me"))).status, 401);
+  const weak = await send(backend, request("GET", "/v1/admin/me", { token: "good" }));
+  assert.equal(weak.status, 403);
+  assert.equal(weak.body.error.code, "MFA_REQUIRED");
+  assert.equal(calls.length, 0);
+  assert.equal((await send(backend, request("GET", "/v1/admin/me", { token: "mfa" }))).status, 200);
+  assert.deepEqual(calls[0], { fn: "api_admin_me", args: {}, token: "mfa" });
+});
+
+test("moderator routes pass ids, reasons and cases to the database", async () => {
+  const { backend, calls } = fakeBackend();
+  const id = "33333333-3333-4333-8333-333333333333";
+  const rid = "44444444-4444-4444-8444-444444444444";
+  const decision = `{"reason":"spam","report_id":"${rid}"}`;
+  const routes: [string, string, string?][] = [
+    ["GET", "/v1/admin/reports?state=closed"],
+    ["GET", "/v1/admin/users?q=ann"],
+    ["GET", "/v1/admin/photos?state=pending"],
+    ["GET", "/v1/admin/metrics?days=7"],
+    ["GET", `/v1/admin/actions?target_id=${id}`],
+    ["GET", `/v1/admin/reports/${rid}`],
+    ["POST", `/v1/admin/reports/${rid}/close`, '{"note":"done"}'],
+    ["GET", `/v1/admin/users/${id}`],
+    ["GET", `/v1/admin/events/${id}`],
+    ["POST", `/v1/admin/messages/${id}/remove`, decision],
+    ["POST", `/v1/admin/events/${id}/hide`, decision],
+    ["POST", `/v1/admin/events/${id}/unhide`, '{"reason":"ok"}'],
+    ["POST", `/v1/admin/events/${id}/cancel`, decision],
+    ["POST", `/v1/admin/users/${id}/suspend`, decision],
+    ["POST", `/v1/admin/users/${id}/reactivate`, '{"reason":"appeal"}'],
+    ["POST", `/v1/admin/photos/${id}/approve`, "{}"],
+    ["POST", `/v1/admin/photos/${id}/reject`, decision],
+    ["PATCH", `/v1/admin/events/${id}/attendance`, `{"user_id":"${rid}","attendance":"attended","reason":"dispute"}`],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { token: "mfa", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_admin_reports", { p_state: "closed" }],
+    ["api_admin_users", { p_q: "ann" }],
+    ["api_admin_photos", { p_state: "pending" }],
+    ["api_admin_metrics", { p_days: 7 }],
+    ["api_admin_actions", { p_target_id: id }],
+    ["api_admin_report", { p_report_id: rid }],
+    ["api_admin_report_update", { p_report_id: rid, p_action: "close", p_note: "done" }],
+    ["api_admin_user", { p_user_id: id }],
+    ["api_admin_event", { p_event_id: id }],
+    ["api_admin_message_remove", { p_message_id: id, p_report_id: rid, p_reason: "spam" }],
+    ["api_admin_event_visibility", { p_event_id: id, p_hidden: true, p_report_id: rid, p_reason: "spam" }],
+    ["api_admin_event_visibility", { p_event_id: id, p_hidden: false, p_report_id: null, p_reason: "ok" }],
+    ["api_admin_event_cancel", { p_event_id: id, p_report_id: rid, p_reason: "spam" }],
+    ["api_admin_user_suspend", { p_user_id: id, p_report_id: rid, p_reason: "spam" }],
+    ["api_admin_user_reactivate", { p_user_id: id, p_report_id: null, p_reason: "appeal" }],
+    ["api_admin_photo_review", { p_photo_id: id, p_decision: "approve", p_report_id: null, p_reason: null }],
+    ["api_admin_photo_review", { p_photo_id: id, p_decision: "reject", p_report_id: rid, p_reason: "spam" }],
+    ["api_admin_attendance", { p_event_id: id, p_user_id: rid, p_attendance: "attended", p_report_id: null, p_reason: "dispute" }],
+  ]);
+});
+
+test("moderator routes reject bad ids and unknown commands before the database", async () => {
+  const { backend, calls } = fakeBackend();
+  const id = "33333333-3333-4333-8333-333333333333";
+  const bad: [string, string, string?, number?][] = [
+    ["POST", `/v1/admin/users/${id}/suspend`, '{"reason":"x","report_id":"nope"}', 400],
+    ["PATCH", `/v1/admin/events/${id}/attendance`, '{"user_id":"nope","attendance":"attended","reason":"x"}', 400],
+    ["GET", "/v1/admin/actions?target_id=nope", undefined, 400],
+    ["GET", "/v1/admin/metrics?days=-1", undefined, 400],
+    ["POST", `/v1/admin/users/${id}/delete`, '{"reason":"x"}', 404],
+    ["GET", "/v1/admin/users/nope", undefined, 404],
+    ["DELETE", `/v1/admin/events/${id}`, undefined, 404],
+  ];
+  for (const [method, path, body, status] of bad) {
+    assert.equal((await send(backend, request(method, path, { token: "mfa", body }))).status, status, `${method} ${path}`);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("moderator photos get a five-minute signed URL", async () => {
+  const id = "33333333-3333-4333-8333-333333333333";
+  const { backend } = fakeBackend({ api_admin_photo_access: { data: { id }, storage: { key: "u2/a.jpg" } } });
+  const { status, body } = await send(backend, request("GET", `/v1/admin/photos/${id}`, { token: "mfa" }));
+  assert.equal(status, 200);
+  assert.equal(body.data.url, "https://signed/u2/a.jpg?ttl=300");
+  assert.ok(!JSON.stringify(body).includes("storage"));
+});
+
+test("the moderator site's origin gets CORS headers; other origins and routes do not", async () => {
+  const { backend } = fakeBackend();
+  const site = { Origin: "http://localhost:5180" };
+  const preflight = await handle(request("OPTIONS", "/v1/admin/reports", { headers: site }), backend, () => NOW);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "http://localhost:5180");
+  assert.match(preflight.headers.get("Access-Control-Allow-Headers") ?? "", /Authorization/);
+  const denied = await handle(request("GET", "/v1/admin/me", { headers: site }), backend, () => NOW);
+  assert.equal(denied.status, 401);
+  assert.equal(denied.headers.get("Access-Control-Allow-Origin"), "http://localhost:5180");
+  const other = await handle(request("GET", "/v1/admin/me", { token: "mfa", headers: { Origin: "https://evil.example" } }), backend, () => NOW);
+  assert.equal(other.headers.get("Access-Control-Allow-Origin"), null);
+  const app = await handle(request("GET", "/v1/me", { token: "good", headers: site }), backend, () => NOW);
+  assert.equal(app.headers.get("Access-Control-Allow-Origin"), null);
+});
+
+test("text refused by the database filter becomes 400 TEXT_NOT_ALLOWED on its field", async () => {
+  assert.equal(textRejection({ code: "23505", details: "x" }), null);
+  const refused = textRejection({ code: "SH400", details: "about" })!;
+  assert.deepEqual(refused.error?.field_errors, { about: "inappropriate" });
+  assert.equal(textRejection({ code: "SH400", details: "Robert'); drop" })!.error?.field_errors?.text, "inappropriate");
+  const { backend } = fakeBackend({ api_event_message_send: refused });
+  const id = "33333333-3333-4333-8333-333333333333";
+  const { status, body } = await send(backend, request("POST", `/v1/events/${id}/messages`,
+    { token: "good", body: `{"text":"x","client_message_id":"${id}"}` }));
+  assert.equal(status, 400);
+  assert.equal(body.error.code, "TEXT_NOT_ALLOWED");
+  assert.deepEqual(body.error.field_errors, { about: "inappropriate" });
 });

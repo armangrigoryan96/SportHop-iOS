@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>SportHop Moderation</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <strong>SportHop Moderation</strong>
+    <span id="env" class="badge"></span>
+    <nav id="nav" hidden>
+      <a href="#/">Reports</a>
+      <a href="#/photos">Photos</a>
+      <a href="#/users">Members</a>
+      <a href="#/actions">Decision log</a>
+      <a href="#/metrics">Metrics</a>
+    </nav>
+    <span id="who"></span>
+    <button id="signout" class="link" hidden>Sign out</button>
+  </header>
+  <main id="view"></main>
+
+  <dialog id="decide">
+    <form method="dialog">
+      <h3 id="decide-title"></h3>
+      <p id="decide-hint" class="muted"></p>
+      <label><span id="decide-label"></span>
+        <textarea id="decide-reason" rows="3" maxlength="1000"></textarea>
+      </label>
+      <p id="decide-error" class="error"></p>
+      <menu>
+        <button value="cancel" formnovalidate>Back</button>
+        <button id="decide-ok" value="ok" class="primary">Confirm</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

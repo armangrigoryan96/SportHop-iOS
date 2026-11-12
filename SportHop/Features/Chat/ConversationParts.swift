@@ -65,6 +65,7 @@ struct MessageRow: View {
     let message: ChatMessage
     let showsAuthor: Bool
     let onDelete: () -> Void
+    let onReport: () -> Void
 
     var body: some View {
         if let systemText = message.systemText {
@@ -140,6 +141,9 @@ struct MessageRow: View {
                             in: RoundedRectangle(cornerRadius: Theme.Radius.control))
                 .contextMenu {
                     Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.body }
+                    if !message.mine {
+                        Button("Report", systemImage: "flag", action: onReport)
+                    }
                     Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
                 }
         }

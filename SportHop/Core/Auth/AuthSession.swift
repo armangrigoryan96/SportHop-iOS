@@ -14,6 +14,8 @@ final class AuthSession {
     enum Notice: Equatable {
         /// The session expired or was revoked; the user is asked to sign in again.
         case sessionExpired
+        /// The account was deleted on request; the app is back to guest mode.
+        case accountDeleted
     }
 
     private(set) var state: State
@@ -164,6 +166,19 @@ final class AuthSession {
         await privateData.disconnectAll()
         await auth.signOut()
         await endSession()
+    }
+
+    /// Deletes the account on the server (which revokes every session), then clears this device
+    /// like a sign-out. Push tokens are already removed on the server.
+    func deleteAccount() async throws {
+        guard isSignedIn, !isSigningOut else { return }
+        try await meService.deleteAccount()
+        isSigningOut = true
+        defer { isSigningOut = false }
+        await privateData.disconnectAll()
+        await auth.signOut()
+        await endSession()
+        notice = .accountDeleted
     }
 
     /// Session revoked or expired: same cleanup as sign-out, then ask to sign in again.

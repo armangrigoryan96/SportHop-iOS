@@ -30,6 +30,7 @@ enum EventMessages {
         case "address": "Enter the address."
         case "too_many": "Choose up to 5 languages."
         case "not_open": "Events can't be published in this city yet."
+        case "inappropriate": "Remove offensive words or spam."
         default: "Check this field."
         }
     }
@@ -37,6 +38,7 @@ enum EventMessages {
     /// Whole-command errors (publish, save, cancel, delete).
     static func command(_ error: Error) -> LocalizedStringKey? {
         switch error as? APIError {
+        case .validation("TEXT_NOT_ALLOWED", _): "Remove offensive words or spam. If you think this is a mistake, contact support."
         case .validation: "Some fields need attention."
         case .conflict("VERSION_CONFLICT"):
             "This event was changed on another device. Close it and open it again to see the latest version."
@@ -45,7 +47,7 @@ enum EventMessages {
         case .conflict("EVENT_STARTED"): "The event has started and can't be edited."
         case .conflict("EVENT_CANCELLED"): "This event was cancelled."
         case .conflict("EVENT_ENDED"): "This event has already ended."
-        case .forbidden("PROFILE_INCOMPLETE"): "Complete your profile, including an approved photo, to host events."
+        case .forbidden("PROFILE_INCOMPLETE"): "Complete your profile, including a photo, to host events."
         case .rateLimited: "You've reached a limit: up to 5 published events a day and 20 drafts."
         case .notFound: "This event isn't available any more."
         case .some(let apiError): AuthMessages.message(for: apiError)

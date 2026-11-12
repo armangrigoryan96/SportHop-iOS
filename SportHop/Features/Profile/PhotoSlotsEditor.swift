@@ -130,10 +130,15 @@ struct PhotoSlotView: View {
                     Image(systemName: "plus")
                         .font(.title2)
                         .foregroundStyle(Theme.Colors.primary)
+                } else if let photo, session.photos.failed.contains(photo.id) {
+                    Image(systemName: "photo")
+                        .font(.title2)
+                        .foregroundStyle(Theme.Colors.textMuted)
+                        .accessibilityLabel(Text("Photo unavailable"))
                 }
             }
             .overlay {
-                if isBusy || (photo != nil && session.photos.images[photo!.id] == nil) {
+                if isBusy || (photo.map { session.photos.images[$0.id] == nil && !session.photos.failed.contains($0.id) } ?? false) {
                     ProgressView()
                 }
             }
@@ -141,6 +146,8 @@ struct PhotoSlotView: View {
                 if let status {
                     Text(status)
                         .font(Theme.Fonts.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .padding(.horizontal, Theme.Spacing.small)
                         .padding(.vertical, Theme.Spacing.tiny)
                         .background(.thinMaterial, in: Capsule())

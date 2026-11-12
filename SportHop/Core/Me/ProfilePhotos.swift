@@ -42,6 +42,8 @@ enum PhotoEncoder {
 @Observable
 final class ProfilePhotoStore {
     private(set) var images: [String: UIImage] = [:]
+    /// Couldn't be loaded (missing file, offline); shown as a placeholder instead of a spinner.
+    private(set) var failed: Set<String> = []
     @ObservationIgnored private let meService: MeService
     @ObservationIgnored private var loading: Set<String> = []
 
@@ -53,9 +55,13 @@ final class ProfilePhotoStore {
         guard images[id] == nil, !loading.contains(id) else { return }
         loading.insert(id)
         defer { loading.remove(id) }
+        failed.remove(id)
         guard let url = try? await meService.photoURL(id: id),
               let (data, _) = try? await URLSession.shared.data(from: url),
-              let image = UIImage(data: data) else { return }
+              let image = UIImage(data: data) else {
+            failed.insert(id)
+            return
+        }
         images[id] = image
     }
 
@@ -64,5 +70,8 @@ final class ProfilePhotoStore {
 
     func forget(_ id: String) { images[id] = nil }
 
-    func purge() { images = [:] }
+    func purge() {
+        images = [:]
+        failed = []
+    }
 }

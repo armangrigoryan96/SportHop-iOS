@@ -59,6 +59,12 @@ struct RootTabView: View {
                 gate.perform(.signIn) {}
             }
         }
+        .alert(Text("Your account was deleted"), isPresented: Binding(
+            get: { session.notice == .accountDeleted }, set: { if !$0 { session.notice = nil } })) {
+            Button("OK", role: .cancel) { selection = .discover }
+        } message: {
+            Text("You're signed out. Your personal data is removed from SportHop within seven days.")
+        }
         .onAppear {
             gate.restoredActionHandler = { action in
                 switch action {

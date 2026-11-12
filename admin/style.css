@@ -1,0 +1,57 @@
+:root {
+  --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #677085; --line: #dfe3ea;
+  --accent: #1f6feb; --danger: #c62828; --warn: #b26a00; --ok: #2e7d32;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+header { display: flex; gap: 16px; align-items: center; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header nav { display: flex; gap: 14px; }
+header #who { margin-left: auto; color: var(--muted); }
+main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h2 { margin: 0 0 12px; font-size: 20px; }
+h3 { margin: 0 0 8px; font-size: 15px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); min-height: 1em; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #e8ecf3; font-size: 12px; white-space: nowrap; }
+.badge.urgent, .badge.suspended, .badge.hidden, .badge.cancelled, .badge.rejected { background: #fde7e7; color: var(--danger); }
+.badge.open, .badge.pending { background: #fff3e0; color: var(--warn); }
+.badge.active, .badge.visible, .badge.approved, .badge.closed { background: #e8f5e9; color: var(--ok); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; }
+tr.row:hover { background: #f0f4fb; cursor: pointer; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+blockquote { margin: 0; padding: 10px 12px; background: #f3f5f8; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { color: var(--danger); border-color: #f0b5b5; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; }
+button:disabled { opacity: .5; cursor: default; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+input, textarea, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; width: 100%; background: #fff; }
+label { display: block; margin: 8px 0; color: var(--muted); }
+label > input, label > textarea { margin-top: 4px; color: var(--text); }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tabs a { padding: 4px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+.tabs a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.photos { display: flex; gap: 10px; flex-wrap: wrap; }
+.photos figure { margin: 0; text-align: center; }
+.photos img { width: 160px; height: 200px; object-fit: cover; border-radius: 6px; background: #e8ecf3; display: block; }
+.narrow { max-width: 380px; margin: 40px auto; }
+.qr { display: block; width: 200px; height: 200px; margin: 10px 0; }
+code { background: #f0f2f5; padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: min(460px, 92vw); }
+dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 10px 0 0; }
+.inline { display: flex; gap: 6px; align-items: center; }
+.inline select { width: auto; }
+header nav a.on { font-weight: 600; }
+[hidden] { display: none !important; }
+.photos figure .actions { justify-content: center; margin-top: 6px; }

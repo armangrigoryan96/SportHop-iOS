@@ -8,7 +8,7 @@ enum ProtectedAction: Codable, Equatable {
     case requestToJoin(eventID: String)
     case openChat(eventID: String)
 
-    /// Hosting and joining also need an approved photo. The server re-checks on every command;
+    /// Hosting and joining also need a photo (approved or in review). The server re-checks on every command;
     /// this only decides what the app explains before trying.
     var needsParticipation: Bool {
         switch self {

@@ -6,6 +6,8 @@ import Testing
 private actor RecordingMeService: MeService {
     var unregistered: [String] = []
     var fetchError: APIError?
+    var deleteError: APIError?
+    var deleted = false
     let me: Me
 
     init(me: Me) { self.me = me }
@@ -18,6 +20,11 @@ private actor RecordingMeService: MeService {
     func updateOnboarding(_ patch: OnboardingPatch) async throws -> Me { me }
     func unregisterDevice(installationID: String) async throws { unregistered.append(installationID) }
     func checkCanLinkProvider() async throws {}
+    func setDeleteError(_ error: APIError?) { deleteError = error }
+    func deleteAccount() async throws {
+        if let deleteError { throw deleteError }
+        deleted = true
+    }
 }
 
 @MainActor
@@ -151,5 +158,25 @@ struct AuthSessionTests {
         await #expect(throws: AuthFailure.lastSignInMethod) { try await auth.unlink(.apple) }
         #expect(try await auth.link(credential(.google)) == [.apple, .google])
         #expect(try await auth.unlink(.apple) == [.google])
+    }
+
+    @Test func deletingTheAccountClearsThisDeviceAndSaysSo() async throws {
+        let auth = MockAuthService()
+        let meService = RecordingMeService(me: MockMeService.readyAccount(id: "a"))
+        let registry = PrivateDataRegistry(includeSystemCaches: false)
+        var purged = false
+        registry.register("inbox", purge: { purged = true })
+        let session = AuthSession(auth: auth, meService: meService, privateData: registry)
+        try await session.signIn(with: credential())
+
+        await meService.setDeleteError(.forbidden(code: "REAUTHENTICATION_REQUIRED"))
+        await #expect(throws: APIError.forbidden(code: "REAUTHENTICATION_REQUIRED")) { try await session.deleteAccount() }
+        #expect(session.isSignedIn && !purged, "an old sign-in keeps the account and the session")
+
+        await meService.setDeleteError(nil)
+        try await session.deleteAccount()
+        #expect(await meService.deleted)
+        #expect(session.state == .guest && session.me == nil && purged)
+        #expect(session.notice == .accountDeleted)
     }
 }

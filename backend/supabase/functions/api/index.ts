@@ -1,7 +1,7 @@
 // `api` Edge Function: /functions/v1/api/v1/... Deployed with verify_jwt = false because guest
 // routes (config, analytics) have no session; protected routes verify the token in router.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
-import { type Backend, handle, type RpcResult } from "./router.ts";
+import { type Backend, handle, type RpcResult, textRejection } from "./router.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -22,6 +22,10 @@ function decodeClaims(token: string): Record<string, unknown> {
   return JSON.parse(atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=")));
 }
 
+function fail(fn: string, error: { code?: string; message: string }): never {
+  throw new Error(`${fn}: ${error.code ?? ""} ${error.message}`);
+}
+
 const backend: Backend = {
   async verifyToken(token) {
     // Asks Supabase Auth, so revoked sessions and signed-out users are rejected too.
@@ -31,13 +35,17 @@ const backend: Backend = {
   },
   async rpc(fn, args, token) {
     const { data, error } = await client(token).rpc(fn, args);
-    if (error) throw new Error(`${fn}: ${error.code ?? ""} ${error.message}`);
+    if (error) return textRejection(error) ?? fail(fn, error);
     return data as RpcResult;
   },
   async serviceRpc(fn, args) {
     const { data, error } = await service.rpc(fn, args);
-    if (error) throw new Error(`${fn}: ${error.code ?? ""} ${error.message}`);
+    if (error) return textRejection(error) ?? fail(fn, error);
     return (data ?? {}) as RpcResult;
+  },
+  async signOutEverywhere(token) {
+    const { error } = await service.auth.admin.signOut(token, "global");
+    if (error) throw error;
   },
   photos: {
     async uploadUrl(key) {
@@ -64,6 +72,8 @@ const backend: Backend = {
       return data.signedUrl;
     },
   },
+  // Comma-separated; the local moderator site by default.
+  adminOrigins: (Deno.env.get("ADMIN_ORIGINS") ?? "http://localhost:5180").split(",").map((o) => o.trim()).filter(Boolean),
 };
 
 Deno.serve((request) => handle(request, backend));

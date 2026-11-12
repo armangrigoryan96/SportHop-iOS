@@ -256,3 +256,50 @@ the provider reports as unregistered. Android (FCM) has no sender yet.
 Only a UUID is read from the link. A tapped push opens the chat for `chat_activity`, otherwise
 the event. Guests open events directly; a chat asks to sign in first and opens afterwards.
 Universal links on the owner's domain and the web event page wait for the domain.
+
+## Safety, moderation, text filter and account deletion — signed in (SC-10)
+
+**Reports.** `POST /v1/reports` takes `{target_type: user|event|message|photo, target_id,
+reason, explanation?}`. Reasons: `spam`, `harassment`, `inappropriate_content`,
+`misleading_event`, `payment_dispute`, `other`; explanation up to 1000 characters. Only things the
+reporter can see may be reported (else 404); reporting the same thing again while the case is open
+returns that case; at most 5 reports an hour (429). The answer is `{id, target_type, target_id,
+reason, state, created_at, updated_at}`, never the evidence. `GET /v1/me/reports` lists the
+member's own reports (newest 100) with `state`: `open`, `in_review`, `closed`. A report never bans
+anyone by itself; a moderator decides.
+
+**Blocks.** `POST` / `DELETE /v1/me/blocks/:user_id`, `GET /v1/me/blocks` → `[{user_id,
+display_name, blocked_at}]` (names stay visible here so the member can unblock). The server hides
+the other person everywhere: profile (404), rosters, chat messages, requests, Discover. Blocking a
+host leaves that host's upcoming events (the answer has `left_events`; ask first). A host who
+blocks a participant removes them from the host's upcoming events. Two ordinary participants of one
+event both stay. `GET /v1/events/:id` → `viewer.blocked_member_present` is true when a blocked
+member is accepted there; show a notice. Neither side is told.
+
+**Photo review.** New photos are `review_status: "pending"` until a moderator approves them; until
+then only the owner sees them. A pending photo is enough to join and host
+(`participation.ready`); a `rejected` one is not (`missing: ["approved_photo"]`, the key kept its
+name). `rejection_reason` is `"guidelines"`; show "Not approved" and let the member upload another.
+Photos uploaded before SC-10 stay approved. Reload `/v1/me` when the app comes to the foreground
+and on the profile tab: review happens on the server.
+
+**Text filter.** Obvious abuse and spam in member-written text is refused on the server: profile
+`display_name`, `about`, `neighborhood`, `pronouns`; event `title`, `description`,
+`equipment_notes`, `cancellation_note`, `venue`, cancel `reason`; chat `text`; join request
+`note`. The answer is `400 TEXT_NOT_ALLOWED` with `field_errors: {<field>: "inappropriate"}`.
+Show it at the field ("Remove offensive words or spam."), or for chat as the failed message's
+error. Rules change on the server without an app release. Reports are not filtered.
+
+**Account deletion.** `POST /v1/me/delete-account` (no body) needs a sign-in no older than 10
+minutes, else `403 REAUTHENTICATION_REQUIRED` (sign in again, then retry). The answer is
+`{state: "deletion_requested", requested_at, job_id}`; repeating it returns the same job. At once:
+the account stops working, upcoming hosted events are cancelled (participants notified), upcoming
+places are given up, push tokens are dropped and every session is revoked. Clear local data and
+show "account deleted". The worker removes the personal data and the sign-in identities within
+seven days; past events show the host as "Deleted member".
+
+**Analytics.** `message_send_failed` (with `event_id`) when a chat message fails to send; the
+release metrics count it.
+
+**Moderator site.** `/v1/admin/...` is for the web site in `admin/` only (staff role + second
+factor); the apps never call it.

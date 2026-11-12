@@ -86,11 +86,14 @@ struct EventDetail: Decodable, Equatable, Sendable {
         /// The viewer's own mark from the organizer; nil while unknown.
         let attendance: AttendanceStatus?
         let feedback: MyEventCard.Feedback?
+        /// Someone blocked (either way) is accepted here; they stay, but are hidden from the viewer.
+        var blockedMemberPresent: Bool?
 
         var isHost: Bool { requestCount != nil }
 
         enum CodingKeys: String, CodingKey {
             case action, attendance, feedback
+            case blockedMemberPresent = "blocked_member_present"
             case attendanceOpen = "attendance_open"
             case membershipStatus = "membership_status"
             case paymentStatus = "payment_status"

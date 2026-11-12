@@ -20,6 +20,7 @@ struct SportHopApp: App {
     private let chatService: ChatService
     private let chatRealtime: ChatRealtime
     private let notificationService: NotificationService
+    private let safetyService: SafetyService
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
@@ -34,6 +35,7 @@ struct SportHopApp: App {
         membershipService = environment.makeMembershipService(auth: auth)
         myEventsService = environment.makeMyEventsService(auth: auth)
         chatService = environment.makeChatService(auth: auth)
+        safetyService = environment.makeSafetyService(auth: auth)
         let chatRealtime = environment.makeChatRealtime(auth: auth)
         self.chatRealtime = chatRealtime
         // Closes chat subscriptions while the session is still valid.
@@ -73,6 +75,7 @@ struct SportHopApp: App {
                 .environment(\.myEventsService, myEventsService)
                 .environment(\.chatService, chatService)
                 .environment(\.chatRealtime, chatRealtime)
+                .environment(\.safetyService, safetyService)
                 .environment(\.locale, language.locale())
                 .onOpenURL { url in
                     if let link = DeepLink(url: url) {
@@ -110,6 +113,8 @@ struct SportHopApp: App {
                     await pushRegistrar.refreshStatus()
                     if session.isSignedIn { await inbox.refresh() }
                 }
+                // Moderators may have reviewed a photo or changed the account meanwhile.
+                Task { await session.refreshMe() }
             }
         }
         .onChange(of: network.isOnline) { _, online in

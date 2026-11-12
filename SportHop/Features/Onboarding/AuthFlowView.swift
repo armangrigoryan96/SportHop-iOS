@@ -60,27 +60,29 @@ struct AuthFlowView: View {
     }
 }
 
-/// Onboarding finished, but joining/hosting still needs an approved photo.
+/// Onboarding finished, but joining/hosting still needs a photo (one in review is enough).
 struct ReadinessView: View {
     @Environment(ProtectedActionGate.self) private var gate
     let me: Me
 
+    private var photoRejected: Bool { me.photos.contains { $0.reviewStatus == .rejected } }
+
     var body: some View {
         CenteredScrollView {
             VStack(spacing: Theme.Spacing.medium) {
-                Image(systemName: me.participation.photoReviewPending ? "hourglass" : "person.crop.square.badge.camera")
+                Image(systemName: photoRejected ? "exclamationmark.triangle" : "person.crop.square.badge.camera")
                     .font(.system(size: 44))
                     .foregroundStyle(Theme.Colors.primary)
                     .accessibilityHidden(true)
-                if me.participation.photoReviewPending {
-                    Text("Your photo is being reviewed")
+                if photoRejected {
+                    Text("Your photo wasn't approved")
                         .font(Theme.Fonts.title)
-                    Text("A moderator checks new photos before you can join or host events. We'll let you know when it's approved.")
+                    Text("Add another photo in your profile to join or host events. It should clearly show you and follow the community guidelines.")
                         .foregroundStyle(Theme.Colors.textMuted)
                 } else {
                     Text("Add a photo to join or host")
                         .font(Theme.Fonts.title)
-                    Text("To keep games safe, joining and hosting need one approved profile photo. You can add it in your profile.")
+                    Text("To keep games safe, joining and hosting need a profile photo. Others see it once a moderator approves it.")
                         .foregroundStyle(Theme.Colors.textMuted)
                 }
                 Button("OK") { gate.cancel() }

@@ -71,7 +71,7 @@ struct Me: Decodable, Equatable, Sendable {
     }
 
     struct Participation: Decodable, Equatable, Sendable {
-        /// Can request to join and host: active account, profile complete, approved photo.
+        /// Can request to join and host: active account, profile complete, a photo (approved or in review).
         let ready: Bool
         let missing: [String]
         let photoReviewPending: Bool

@@ -93,7 +93,10 @@ reset role;
 select pg_temp.check(pg_temp.commit('a', 'viewer') -> 'error' ->> 'status' = '404', 'upload commits only for its owner');
 reset role;
 select pg_temp.check(pg_temp.commit('a', 'owner') -> 'data' -> 'participation' ->> 'ready' = 'true',
-  'committed photo is approved and makes the profile ready');
+  'a committed photo makes the profile ready');
+reset role;
+select pg_temp.check((select review_status::text from profile_photos where owner_id = (select id from t where name = 'owner')) = 'pending',
+  'a committed photo waits for review (SC-10)');
 reset role;
 select pg_temp.check(pg_temp.commit('a', 'owner') -> 'error' ->> 'status' = '404', 'an upload commits only once');
 reset role;
@@ -136,7 +139,7 @@ reset role;
 -- View access ---------------------------------------------------------------------------------------
 create temp table ph as select slot, id from profile_photos where owner_id = (select id from t where name = 'owner');
 grant select on ph to anon, authenticated;
-update profile_photos set review_status = 'pending' where id = (select id from ph where slot = 3);
+update profile_photos set review_status = 'approved' where id in (select id from ph where slot <> 3);
 
 select pg_temp.act_as((select id from t where name = 'owner'));
 select pg_temp.check(public.api_photo_access((select id from ph where slot = 3)) -> 'storage' ->> 'key' is not null,

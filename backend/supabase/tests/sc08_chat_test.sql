@@ -129,7 +129,7 @@ reset role;
 select pg_temp.check(pg_temp.err(pg_temp.say('ann', 'game', '')) = 'VALIDATION'
     and pg_temp.err(pg_temp.say('ann', 'game', E'  \n ')) = 'VALIDATION'
     and pg_temp.err(pg_temp.say('ann', 'game', repeat('x', 2001))) = 'VALIDATION'
-    and pg_temp.say('ann', 'game', repeat('x', 2000)) ? 'data'
+    and pg_temp.say('ann', 'game', repeat('ab ', 666) || 'ab') ? 'data'  -- 2000 characters, no spam shape
     and pg_temp.err((select public.api_event_message_send(pg_temp.ev('game'), 'hi', null))) = 'VALIDATION',
   'text is 1–2000 characters and needs a client_message_id');
 select pg_temp.check(

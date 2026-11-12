@@ -1,6 +1,7 @@
 // `worker` Edge Function, called on a schedule (see backend/RUNBOOK.md). Deployed with
 // verify_jwt = false because the scheduler authenticates with x-worker-secret instead.
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import { deletionHandler } from "./deletion.ts";
 import { apnsSender, type PreparedPush, pushHandler, type PushSender, type PushStore } from "./push.ts";
 import { handlers, handleWorkerRequest, type OutboxRow, type OutboxStore } from "./worker.ts";
 
@@ -47,6 +48,25 @@ if (apnsKey) {
   }));
 }
 const push = pushHandler(pushStore, senders);
-const registry = { ...handlers, push, reminder: push };
+
+const deletion = deletionHandler({
+  prepare: (jobId) => call("account_deletion_prepare", { p_job_id: jobId }),
+  removeFiles: async (keys) => {
+    const { error } = await database.storage.from("profile-photos").remove(keys);
+    if (error) throw new Error(`storage: ${error.message}`);
+  },
+  purge: async (jobId) => {
+    await call("account_deletion_purge", { p_job_id: jobId });
+  },
+  deleteAuthUser: async (userId) => {
+    const { error } = await database.auth.admin.deleteUser(userId);
+    if (error && error.status !== 404) throw new Error(`auth: ${error.status ?? ""} ${error.message}`);
+  },
+  finish: async (jobId, error) => {
+    await call("account_deletion_finish", { p_job_id: jobId, p_error: error });
+  },
+});
+
+const registry = { ...handlers, push, reminder: push, account_deletion: deletion };
 
 Deno.serve((request) => handleWorkerRequest(request, Deno.env.get("WORKER_SECRET"), store, registry));

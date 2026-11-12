@@ -99,6 +99,9 @@ final class ConversationModel {
     @ObservationIgnored private var markedRead: Int64 = 0
     @ObservationIgnored private var isCatchingUp = false
 
+    /// Called when a message fails to send, for the release metrics.
+    @ObservationIgnored var onSendFailed: (() -> Void)?
+
     init(eventID: String, service: ChatService, cache: ChatCache = ChatCache()) {
         self.eventID = eventID
         self.service = service
@@ -288,6 +291,7 @@ final class ConversationModel {
             }
             sendErrors[id] = ChatMessages.send(error)
             save()
+            onSendFailed?()
         }
     }
 

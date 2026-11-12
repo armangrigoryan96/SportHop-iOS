@@ -18,6 +18,9 @@ protocol MeService: Sendable {
     func deletePhoto(id: String) async throws -> Me
     /// Short-lived signed URL (5 minutes) for a photo the user may see.
     func photoURL(id: String) async throws -> URL
+    /// `POST /v1/me/delete-account`. Throws `APIError.forbidden("REAUTHENTICATION_REQUIRED")`
+    /// unless the sign-in is recent. The server revokes every session.
+    func deleteAccount() async throws
 }
 
 /// Defaults for services without profile editing (unconfigured builds, test stubs).
@@ -27,6 +30,7 @@ extension MeService {
     func reorderPhotos(_ ids: [String]) async throws -> Me { throw APIError.notConfigured }
     func deletePhoto(id: String) async throws -> Me { throw APIError.notConfigured }
     func photoURL(id: String) async throws -> URL { throw APIError.notConfigured }
+    func deleteAccount() async throws { throw APIError.notConfigured }
 }
 
 /// `POST /v1/me/photos/upload-intent` response.
@@ -91,6 +95,10 @@ struct LiveMeService: MeService {
     func photoURL(id: String) async throws -> URL {
         let envelope: APIEnvelope<PhotoAccess> = try await client.get("v1/photos/\(id)")
         return envelope.data.url
+    }
+
+    func deleteAccount() async throws {
+        let _: APIEnvelope<IgnoredData> = try await client.send("v1/me/delete-account", method: "POST")
     }
 }
 
@@ -265,6 +273,11 @@ actor MockMeService: MeService {
     }
 
     func photoURL(id: String) async throws -> URL { Self.photoFile(id) }
+
+    func deleteAccount() async throws {
+        let id = try await userID()
+        accounts[id] = nil
+    }
 
     private static func photoFile(_ id: String) -> URL {
         URL.temporaryDirectory.appending(path: "mock-photo-\(id).jpg")

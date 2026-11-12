@@ -1,11 +1,17 @@
 import SwiftUI
 
 /// Another member's public profile (`GET /v1/profiles/:id`), opened from an event's host or
-/// roster. Report and Block arrive with SC-10.
+/// roster, with Report and Block.
 struct MemberProfileView: View {
     let userID: String
     @Environment(\.eventService) private var service
+    @Environment(\.safetyService) private var safety
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeAfterBlocking) private var closeAfterBlocking
     @State private var state: LoadState<MemberProfile> = .loading
+    @State private var reporting: ReportTarget?
+    @State private var confirmsBlock = false
+    @State private var blockFailed = false
 
     var body: some View {
         LoadStateView(
@@ -13,12 +19,51 @@ struct MemberProfileView: View {
             retry: { Task { await load() } },
             skeleton: { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) },
             empty: { EmptyView() },
-            content: { MemberProfileContent(profile: $0) }
+            content: { MemberProfileContent(profile: $0, onReportPhoto: { reporting = ReportTarget(kind: .photo, id: $0) }) }
         )
         .background(Theme.Colors.background)
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if case .loaded(let profile) = state, !profile.isSelf {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Report", systemImage: "flag") { reporting = ReportTarget(kind: .user, id: profile.id) }
+                        Button("Block", systemImage: "hand.raised", role: .destructive) { confirmsBlock = true }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                    }
+                }
+            }
+        }
+        .sheet(item: $reporting) { target in
+            NavigationStack { ReportView(target: target) }
+        }
+        .confirmationDialog(Text("Block this member?"), isPresented: $confirmsBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { await block() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            // swiftlint:disable:next line_length
+            Text("You won't see each other's profiles or messages, and you can't join each other's events. You leave their upcoming events, and they leave yours. In other events you share, nobody is removed. They aren't told.")
+        }
+        .alert(Text("Couldn't block"), isPresented: $blockFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
         .task { await load() }
+    }
+
+    private func block() async {
+        do {
+            _ = try await safety.block(userID: userID)
+            NotificationCenter.default.post(name: .blocksChanged, object: nil)
+            // One pop for both screens: two dismissals in a row lose the second one.
+            if closeAfterBlocking?(userID) == true { return }
+            dismiss()
+        } catch {
+            blockFailed = true
+        }
     }
 
     private func load() async {
@@ -36,6 +81,7 @@ struct MemberProfileView: View {
 
 private struct MemberProfileContent: View {
     let profile: MemberProfile
+    let onReportPhoto: (String) -> Void
     @Environment(ConfigStore.self) private var configStore
     @Environment(\.locale) private var locale
 
@@ -47,6 +93,11 @@ private struct MemberProfileContent: View {
                         ForEach(profile.photos.sorted { $0.slot < $1.slot }, id: \.id) { photo in
                             PhotoSlotView(photo: Me.Photo(id: photo.id, slot: photo.slot, reviewStatus: .approved))
                                 .frame(maxWidth: 160)
+                                .contextMenu {
+                                    if !profile.isSelf {
+                                        Button("Report photo", systemImage: "flag") { onReportPhoto(photo.id) }
+                                    }
+                                }
                         }
                     }
                 }

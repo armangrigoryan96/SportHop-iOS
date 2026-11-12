@@ -1,0 +1,2 @@
+-- Reverts 20261117130000_moderation_labels.sql: re-run admin_actions_json and
+-- api_admin_attendance from 20261117120000_moderation.sql. Logged reasons stay as written.

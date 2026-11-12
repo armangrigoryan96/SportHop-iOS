@@ -216,6 +216,7 @@ enum ChatMessages {
         switch error as? APIError {
         case .conflict("CHAT_READ_ONLY"): "This chat is read-only now."
         case .rateLimited: "You're sending messages too fast. Wait a minute."
+        case .validation("TEXT_NOT_ALLOWED", _): "Not sent: remove offensive words or spam."
         case .validation: "Messages can be 1–2000 characters."
         case .notFound: "You no longer have access to this chat."
         default: "Not sent. Check your connection."

@@ -71,6 +71,10 @@ struct DiscoverView: View {
         .onChange(of: session.isSignedIn) { _, _ in
             Task { await model?.reload() }
         }
+        // A blocked host's events leave the list; an unblocked host's come back.
+        .onReceive(NotificationCenter.default.publisher(for: .blocksChanged)) { _ in
+            Task { await model?.reload() }
+        }
     }
 
     private func createEvent() {
