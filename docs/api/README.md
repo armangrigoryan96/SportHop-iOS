@@ -303,3 +303,38 @@ release metrics count it.
 
 **Moderator site.** `/v1/admin/...` is for the web site in `admin/` only (staff role + second
 factor); the apps never call it.
+
+## People in a city and invites — signed in, active members (ticket 14)
+
+**Opt-in.** `PUT /v1/me/people` `{visible, city_id?, from?, until?}` — off by default. `city_id`
+defaults to the stored People city, then the home city, and must be a browsable city when
+`visible` is true. `from` / `until` are local days (`yyyy-MM-dd`) or `null`; `until` can't be in
+the past or before `from`; `from` at most a year ahead. Any other key (e.g. coordinates) is
+`400 VALIDATION`. Answers the updated `GET /v1/me`, which now has
+`people: {visible, city_id, from, until}` and `profile.skill_levels`.
+
+**Skill levels.** `PATCH /v1/me/profile` also takes `skill_levels: {<sport_id>: "beginner" |
+"intermediate" | "advanced" | null}`; levels apply to the profile's sports after the rest of the
+patch, `null` clears one. `GET /v1/profiles/:id` returns `skill_levels` (sport → level, sports
+without a level are missing).
+
+**List.** `GET /v1/cities/:id/people?cursor=&sport_id=&level=&when=now|soon` — 20 per page,
+newest listing first, `next_cursor` while more exist. Only opted-in, active members with an
+approved photo, not the caller, not blocked in either direction, whose `until` hasn't passed.
+`when=now`: `from` empty or today or earlier; `when=soon`: `from` within the next 30 days; no
+`when`: both. `level` alone matches any sport with that level; with `sport_id` it's that sport's
+level. Item: `{id, first_name, photo_id|null, sports: [{id, level?}], here_from|null,
+here_until|null, about}` (`about` cut to 140 characters). Never a location below the city.
+`401` for guests, `403 PROFILE_INCOMPLETE` before onboarding, `404` for a city not open for
+browsing, `429 RATE_LIMITED` after 60 requests in 5 minutes. Photos load through
+`GET /v1/photos/:id?size=thumb` as usual.
+
+**Invite.** `POST /v1/events/:id/invites` `{user_id}` — the host of an upcoming published event
+invites a member who is in People. One invite per event and member (a repeat changes nothing);
+`404` if the event isn't the caller's upcoming published event or the member isn't listed (or is
+blocked); `409 ALREADY_MEMBER` if they are accepted, pending or waitlisted; `429 RATE_LIMITED`
+after 20 a day. The invitee gets an inbox item and push of type `event_invite` that opens the
+event (push body key `push.event_invite`).
+
+**Analytics.** `people_list_viewed` (with `city_id`) when the People list is shown, and
+`people_profile_opened` (with `city_id`) when a profile is opened from it.

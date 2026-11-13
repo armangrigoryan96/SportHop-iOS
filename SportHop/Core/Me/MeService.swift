@@ -10,6 +10,8 @@ protocol MeService: Sendable {
     func checkCanLinkProvider() async throws
     /// `PATCH /v1/me/profile`: same fields as onboarding, without age, consent or skip steps.
     func updateProfile(_ patch: OnboardingPatch) async throws -> Me
+    /// `PUT /v1/me/people`: whether and where the member is listed in People.
+    func updatePeople(_ setting: PeopleSetting) async throws -> Me
     /// Uploads a JPEG made by `PhotoEncoder` into a slot (replacing what's there) and returns
     /// the updated account. The server checks the file and strips its metadata.
     func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me
@@ -27,6 +29,7 @@ protocol MeService: Sendable {
 /// Defaults for services without profile editing (unconfigured builds, test stubs).
 extension MeService {
     func updateProfile(_ patch: OnboardingPatch) async throws -> Me { throw APIError.notConfigured }
+    func updatePeople(_ setting: PeopleSetting) async throws -> Me { throw APIError.notConfigured }
     func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me { throw APIError.notConfigured }
     func reorderPhotos(_ ids: [String]) async throws -> Me { throw APIError.notConfigured }
     func deletePhoto(id: String) async throws -> Me { throw APIError.notConfigured }
@@ -73,6 +76,11 @@ struct LiveMeService: MeService {
 
     func updateProfile(_ patch: OnboardingPatch) async throws -> Me {
         let envelope: APIEnvelope<Me> = try await client.send("v1/me/profile", method: "PATCH", body: patch)
+        return envelope.data
+    }
+
+    func updatePeople(_ setting: PeopleSetting) async throws -> Me {
+        let envelope: APIEnvelope<Me> = try await client.send("v1/me/people", method: "PUT", body: setting)
         return envelope.data
     }
 
@@ -204,6 +212,11 @@ actor MockMeService: MeService {
             if let about = patch.about { profile.about = about }
             if let countries = patch.countriesPlayed { profile.countriesPlayed = countries }
             if let show = patch.showCountriesPlayed { profile.showCountriesPlayed = show }
+            var levels = profile.skillLevels ?? [:]
+            for (sport, level) in patch.skillLevels ?? [:] where profile.sports.contains(sport) {
+                levels[sport] = level?.rawValue
+            }
+            profile.skillLevels = levels
             skipped = Array(Set(skipped + (patch.skipSteps ?? [])))
             if ageVerified && missing.isEmpty && state == .pending { state = .active }
         }

@@ -442,6 +442,32 @@ test("notification routes need a session and pass the body and cursor to the dat
   assert.deepEqual(page.body, { data: [], next_cursor: "abc", unread_count: 3 });
 });
 
+test("people routes need a session and pass filters, cursor and the invitee to the database", async () => {
+  const event = "11111111-2222-4333-8444-555555555555";
+  const user = "66666666-7777-4888-8999-000000000000";
+  const { backend, calls } = fakeBackend({ api_city_people: { data: [], next_cursor: "abc" } as RpcResult });
+  const routes: [string, string, string?][] = [
+    ["PUT", "/v1/me/people", '{"visible":true,"city_id":"tbilisi"}'],
+    ["GET", "/v1/cities/tbilisi/people?cursor=abc&sport_id=football&level=beginner&when=now"],
+    ["GET", "/v1/cities/tbilisi/people"],
+    ["POST", `/v1/events/${event}/invites`, `{"user_id":"${user}"}`],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_me_update_people", { payload: { visible: true, city_id: "tbilisi" } }],
+    ["api_city_people", { p_city_id: "tbilisi", p_cursor: "abc", p_sport_id: "football", p_level: "beginner", p_when: "now" }],
+    ["api_city_people", { p_city_id: "tbilisi", p_cursor: null, p_sport_id: null, p_level: null, p_when: null }],
+    ["api_event_invite", { p_event_id: event, p_user_id: user }],
+  ]);
+  const page = await send(backend, request("GET", "/v1/cities/tbilisi/people", { token: "good" }));
+  assert.deepEqual(page.body, { data: [], next_cursor: "abc" });
+  const bad = await send(backend, request("POST", `/v1/events/${event}/invites`, { token: "good", body: '{"user_id":"x"}' }));
+  assert.equal(bad.status, 400);
+});
+
 test("marking read rejects ids that are not UUIDs before the database", async () => {
   const { backend, calls } = fakeBackend();
   for (const body of ['{"ids":"all"}', '{"ids":["nope"]}', '{"ids":[1]}']) {

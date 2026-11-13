@@ -146,6 +146,15 @@ struct DiscoverModelTests {
         #expect(reopened.cityID == "yerevan")
     }
 
+    @Test func homeCityIsUsedUntilTheMemberPicksOne() async {
+        let fixture = makeFixture()
+        fixture.model.useHomeCity("yerevan")
+        #expect(fixture.model.cityID == "yerevan" && fixture.defaults.string(forKey: DiscoverModel.cityKey) == nil)
+        fixture.model.selectCity("tbilisi")
+        fixture.model.useHomeCity("yerevan")
+        #expect(fixture.model.cityID == "tbilisi")
+    }
+
     @Test func switchingTabsKeepsFiltersAndQueriesMatch() async {
         let (model, service) = makeModel()
         await model.applyFilters(EventFilters(beginnerOnly: true, price: .free))

@@ -88,3 +88,38 @@ extension EventCardModel {
         showsMembers: false, avatars: [], participantCount: 0, spotsLeft: 0
     )
 }
+
+/// Why the distance filter fell back to the city, and the active map area or distance (tap to clear).
+struct AreaNotices: View {
+    let model: DiscoverModel
+
+    var body: some View {
+        if let notice = model.locationNotice {
+            Label(notice, systemImage: "location.slash")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+        if model.isNearSearch, let radius = model.filters.radiusKm {
+            areaChip(Text("Within \(radius) km of you"))
+        } else if model.isAreaSearch {
+            areaChip(Text("In the map area"))
+        }
+    }
+
+    private func areaChip(_ title: Text) -> some View {
+        Button(action: model.clearArea) {
+            HStack(spacing: Theme.Spacing.small) {
+                title
+                Image(systemName: "xmark.circle.fill")
+                    .accessibilityHidden(true)
+            }
+            .font(Theme.Fonts.caption.weight(.medium))
+            .foregroundStyle(Theme.Colors.textPrimary)
+            .padding(.horizontal, Theme.Spacing.medium)
+            .frame(minHeight: Theme.minTapTarget)
+            .background(Theme.Colors.secondary, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Shows the whole city again"))
+    }
+}

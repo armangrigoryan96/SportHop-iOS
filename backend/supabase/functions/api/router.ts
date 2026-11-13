@@ -115,6 +115,43 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     return fromRpc(ctx, await ctx.backend.rpc("api_profile", { p_profile_id: profile[1] }, session.token));
   }
 
+  // People in a city (ticket 14): opt-in setting, the list, and inviting someone to your event.
+  if (path === "/v1/me/people" && method === "PUT") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_update_people", { payload: body }, session.token));
+  }
+
+  const people = path.match(/^\/v1\/cities\/([a-z0-9_]{2,40})\/people$/);
+  if (people && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    const result = await ctx.backend.rpc("api_city_people", {
+      p_city_id: people[1],
+      p_cursor: params.get("cursor"),
+      p_sport_id: params.get("sport_id"),
+      p_level: params.get("level"),
+      p_when: params.get("when"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  const invites = path.match(new RegExp(`^/v1/events/(${UUID})/invites$`, "i"));
+  if (invites && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (typeof body.user_id !== "string" || !new RegExp(`^${UUID}$`, "i").test(body.user_id)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "user_id must be a UUID", field_errors: { user_id: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_invite", { p_event_id: invites[1], p_user_id: body.user_id }, session.token));
+  }
+
   // Guests may browse; a token, if sent, must be valid (members also get avatars and rosters).
   if (path === "/v1/events" && method === "GET") {
     const session = await optionalSession(ctx);

@@ -75,6 +75,16 @@ final class SmokeUITests: XCTestCase {
                       "Create event didn't resume after sign-in")
     }
 
+    func testGuestPeopleAsksToSignIn() {
+        let app = launch(language: "en", largestText: false)
+        let people = app.buttons["People"]
+        XCTAssertTrue(people.waitForExistence(timeout: 5))
+        people.tap()
+        XCTAssertTrue(app.staticTexts["Meet people in this city"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sign in"].exists)
+        attachScreenshot(app, name: "EN – People (guest)")
+    }
+
     func testEmailCodeSignInLeadsToAgeGate() {
         let app = launch(language: "en", largestText: false)
 

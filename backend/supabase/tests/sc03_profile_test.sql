@@ -69,7 +69,7 @@ select pg_temp.check((select d ->> 'display_name' from r) = 'Member Person', 'me
 select pg_temp.check(
   (select array(select jsonb_object_keys(d) order by 1) from r) = array[
     'about', 'countries_played', 'display_name', 'home_city_id', 'home_country', 'id', 'is_self',
-    'languages', 'neighborhood', 'photos', 'pronouns', 'sports'],
+    'languages', 'neighborhood', 'photos', 'pronouns', 'skill_levels', 'sports'],
   'member view has only allowlisted fields (no email, DOB, provider, account state)');
 select pg_temp.check((select d -> 'photos' from r) = jsonb_build_array(jsonb_build_object(
     'id', (select id from profile_photos where storage_key = 'member/1'), 'slot', 1)),
