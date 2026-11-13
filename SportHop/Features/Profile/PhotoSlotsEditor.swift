@@ -122,7 +122,7 @@ struct PhotoSlotView: View {
             .fill(Theme.Colors.secondary)
             .aspectRatio(3 / 4, contentMode: .fit)
             .overlay {
-                if let photo, let image = session.photos.images[photo.id] {
+                if let photo, let image = session.photos.image(photo.id, .full) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
@@ -130,7 +130,7 @@ struct PhotoSlotView: View {
                     Image(systemName: "plus")
                         .font(.title2)
                         .foregroundStyle(Theme.Colors.primary)
-                } else if let photo, session.photos.failed.contains(photo.id) {
+                } else if let photo, session.photos.hasFailed(photo.id, .full) {
                     Image(systemName: "photo")
                         .font(.title2)
                         .foregroundStyle(Theme.Colors.textMuted)
@@ -138,7 +138,7 @@ struct PhotoSlotView: View {
                 }
             }
             .overlay {
-                if isBusy || (photo.map { session.photos.images[$0.id] == nil && !session.photos.failed.contains($0.id) } ?? false) {
+                if isBusy || (photo.map { session.photos.image($0.id, .full) == nil && !session.photos.hasFailed($0.id, .full) } ?? false) {
                     ProgressView()
                 }
             }
@@ -156,7 +156,7 @@ struct PhotoSlotView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
             .task(id: photo?.id) {
-                if let id = photo?.id { await session.photos.load(id) }
+                if let id = photo?.id { await session.photos.load(id, .full) }
             }
     }
 

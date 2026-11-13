@@ -34,6 +34,13 @@ export interface PhotoStorage {
   upload(key: string, bytes: Uint8Array): Promise<void>;
   remove(keys: string[]): Promise<void>;
   signedUrl(key: string, seconds: number): Promise<string>;
+  /** ~200 px JPEG for avatars from a cleaned photo; null if it can't be decoded. */
+  thumbnail(jpeg: Uint8Array): Promise<Uint8Array | null>;
+}
+
+/** Avatar thumbnail next to the photo: `u/p.jpg` → `u/p.thumb.jpg`. */
+export function thumbnailKey(key: string): string {
+  return key.replace(/\.jpg$/, "") + ".thumb.jpg";
 }
 
 /** Photo view URLs expire within five minutes (SC-03). */
@@ -405,7 +412,13 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     if (session instanceof Response) return session;
     const result = await ctx.backend.rpc("api_photo_access", { p_photo_id: photoView[1] }, session.token);
     if (result.error) return errorResponse(ctx, result.error);
-    const url = await ctx.backend.photos.signedUrl(result.storage!.key!, PHOTO_URL_SECONDS);
+    // ?size=thumb serves the avatar thumbnail; photos uploaded before it existed fall back to full size.
+    const key = result.storage!.key!;
+    const thumb = new URL(request.url).searchParams.get("size") === "thumb";
+    const url = thumb
+      ? await ctx.backend.photos.signedUrl(thumbnailKey(key), PHOTO_URL_SECONDS)
+        .catch(() => ctx.backend.photos.signedUrl(key, PHOTO_URL_SECONDS))
+      : await ctx.backend.photos.signedUrl(key, PHOTO_URL_SECONDS);
     const expiresAt = new Date(ctx.now().getTime() + PHOTO_URL_SECONDS * 1000).toISOString();
     return json(ctx, 200, { data: { id: photoView[1], url, expires_at: expiresAt } });
   }
@@ -654,6 +667,13 @@ async function finalizePhoto(ctx: Context, session: Session, uploadId: string): 
     return errorResponse(ctx, { status: 400, code: "INVALID_IMAGE", message, field_errors: { photo: cleaned.reason } });
   }
   await ctx.backend.photos.upload(key, cleaned.bytes);
+  // Optional: without a thumbnail, avatars just load the full photo.
+  try {
+    const thumb = await ctx.backend.photos.thumbnail(cleaned.bytes);
+    if (thumb) await ctx.backend.photos.upload(thumbnailKey(key), thumb);
+  } catch {
+    // ignore
+  }
 
   const committed = await ctx.backend.serviceRpc("photo_commit_upload", { p_upload_id: uploadId, p_owner_id: session.userId });
   if (!committed.error) await removeQuietly(ctx, committed.storage?.remove_keys);
@@ -661,10 +681,11 @@ async function finalizePhoto(ctx: Context, session: Session, uploadId: string): 
 }
 
 // Leftover files are harmless (the bucket is private), so a failed removal never fails a request.
+// Each photo's thumbnail goes with it.
 async function removeQuietly(ctx: Context, keys: string[] | undefined) {
   if (!keys?.length) return;
   try {
-    await ctx.backend.photos.remove(keys);
+    await ctx.backend.photos.remove(keys.flatMap((key) => [key, thumbnailKey(key)]));
   } catch {
     // ignore
   }

@@ -52,7 +52,9 @@ const push = pushHandler(pushStore, senders);
 const deletion = deletionHandler({
   prepare: (jobId) => call("account_deletion_prepare", { p_job_id: jobId }),
   removeFiles: async (keys) => {
-    const { error } = await database.storage.from("profile-photos").remove(keys);
+    // Each photo's avatar thumbnail (api/router.ts thumbnailKey) goes with it.
+    const all = keys.flatMap((key) => [key, key.replace(/\.jpg$/, "") + ".thumb.jpg"]);
+    const { error } = await database.storage.from("profile-photos").remove(all);
     if (error) throw new Error(`storage: ${error.message}`);
   },
   purge: async (jobId) => {

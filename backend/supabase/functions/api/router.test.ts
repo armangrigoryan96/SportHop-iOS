@@ -32,7 +32,11 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       async download(key) { return files.get(key) ?? null; },
       async upload(key, bytes) { files.set(key, bytes); },
       async remove(keys) { removed.push(...keys); keys.forEach((k) => files.delete(k)); },
-      async signedUrl(key, seconds) { return `https://signed/${key}?ttl=${seconds}`; },
+      async signedUrl(key, seconds) {
+        if (key.endsWith(".thumb.jpg") && !files.has(key)) throw new Error("Object not found");
+        return `https://signed/${key}?ttl=${seconds}`;
+      },
+      async thumbnail(bytes) { return bytes.length ? new TextEncoder().encode("thumb") : null; },
     },
     adminOrigins: ["http://localhost:5180"],
   };
@@ -165,7 +169,7 @@ test("upload intent returns a one-time URL and never the storage key", async () 
   assert.equal(status, 200);
   assert.deepEqual(body.data, { upload_id: UPLOAD, slot: 1, upload_url: "https://upload/u1/a.jpg", content_type: "image/jpeg" });
   assert.equal(JSON.stringify(body).includes("storage"), false);
-  assert.deepEqual(removed, ["u1/old.jpg"]);
+  assert.deepEqual(removed, ["u1/old.jpg", "u1/old.thumb.jpg"]);
 });
 
 test("finalize strips metadata, then commits with the service role", async () => {
@@ -179,7 +183,8 @@ test("finalize strips metadata, then commits with the service role", async () =>
   const stored = files.get("u1/a.jpg")!;
   assert.equal(Buffer.from(stored).includes(Buffer.from("Exif")), false);
   assert.deepEqual(calls.at(-1), { fn: "photo_commit_upload", args: { p_upload_id: UPLOAD, p_owner_id: "u1" }, token: "service" });
-  assert.deepEqual(removed, ["u1/replaced.jpg"]);
+  assert.equal(new TextDecoder().decode(files.get("u1/a.thumb.jpg")), "thumb", "an avatar thumbnail is stored next to it");
+  assert.deepEqual(removed, ["u1/replaced.jpg", "u1/replaced.thumb.jpg"]);
 });
 
 test("finalize rejects a bad file, discards the upload and removes it", async () => {
@@ -192,7 +197,7 @@ test("finalize rejects a bad file, discards the upload and removes it", async ()
   assert.equal(body.error.code, "INVALID_IMAGE");
   assert.ok(calls.some((c) => c.fn === "photo_discard_upload"));
   assert.ok(!calls.some((c) => c.fn === "photo_commit_upload"));
-  assert.deepEqual(removed, ["u1/a.jpg"]);
+  assert.deepEqual(removed, ["u1/a.jpg", "u1/a.thumb.jpg"]);
 });
 
 test("finalize without an uploaded file answers 409", async () => {
@@ -210,6 +215,15 @@ test("photo view gives a signed URL valid for five minutes", async () => {
   assert.equal(body.data.expires_at, new Date(NOW.getTime() + 300_000).toISOString());
 });
 
+test("photo view with size=thumb gives the thumbnail, or the full photo when there is none", async () => {
+  const { backend, files } = fakeBackend({ api_photo_access: { data: { id: PHOTO }, storage: { key: "u2/p.jpg" } } });
+  const old = await send(backend, request("GET", `/v1/photos/${PHOTO}?size=thumb`, { token: "good" }));
+  assert.equal(old.body.data.url, "https://signed/u2/p.jpg?ttl=300");
+  files.set("u2/p.thumb.jpg", new Uint8Array([1]));
+  const thumb = await send(backend, request("GET", `/v1/photos/${PHOTO}?size=thumb`, { token: "good" }));
+  assert.equal(thumb.body.data.url, "https://signed/u2/p.thumb.jpg?ttl=300");
+});
+
 test("photo view hidden from others answers 404 without a URL", async () => {
   const { backend } = fakeBackend({ api_photo_access: { error: { status: 404, code: "NOT_FOUND", message: "Photo not found" } } });
   const { status, body } = await send(backend, request("GET", `/v1/photos/${PHOTO}`, { token: "good" }));
@@ -221,7 +235,7 @@ test("delete and reorder call the database and remove the deleted file", async (
   const { backend, calls, removed } = fakeBackend({ api_photo_delete: { data: {}, storage: { remove_keys: ["u1/p.jpg"] } } });
   assert.equal((await send(backend, request("DELETE", `/v1/me/photos/${PHOTO}`, { token: "good" }))).status, 200);
   assert.equal((await send(backend, request("PATCH", "/v1/me/photos/order", { token: "good", body: `{"photo_ids":["${PHOTO}"]}` }))).status, 200);
-  assert.deepEqual(removed, ["u1/p.jpg"]);
+  assert.deepEqual(removed, ["u1/p.jpg", "u1/p.thumb.jpg"]);
   assert.deepEqual(calls.at(-1), { fn: "api_photos_reorder", args: { p_photo_ids: [PHOTO] }, token: "good" });
 });
 

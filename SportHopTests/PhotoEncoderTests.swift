@@ -54,3 +54,71 @@ struct PhotoEncoderTests {
         }
     }
 }
+
+/// Serves photos as local files and counts requests; IDs in `missing` always fail.
+private actor FilePhotoService: MeService {
+    let folder: URL
+    let missing: Set<String>
+    private(set) var requests: [String] = []
+
+    init(folder: URL, missing: Set<String> = []) {
+        self.folder = folder
+        self.missing = missing
+    }
+
+    func fetchMe() async throws -> Me { MockMeService.readyAccount(id: "a") }
+    func updateOnboarding(_ patch: OnboardingPatch) async throws -> Me { try await fetchMe() }
+    func unregisterDevice(installationID: String) async throws {}
+    func checkCanLinkProvider() async throws {}
+    func photoURL(id: String, thumbnail: Bool) async throws -> URL {
+        requests.append("\(id)\(thumbnail ? "@thumb" : "")")
+        if missing.contains(id) { throw APIError.notFound }
+        return folder.appending(path: "\(id).jpg")
+    }
+}
+
+@MainActor
+struct ProfilePhotoStoreTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    private var cache: URL { folder.appending(path: "cache") }
+
+    private func writePhoto(_ id: String) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+        try #require(image.jpegData(compressionQuality: 0.8)).write(to: folder.appending(path: "\(id).jpg"))
+    }
+
+    @Test func thumbnailsAreCachedOnDiskAndPurgedOnSignOut() async throws {
+        try writePhoto("p1")
+        let service = FilePhotoService(folder: folder)
+        let store = ProfilePhotoStore(meService: service, diskCache: cache)
+        await store.loadThumbnails(["p1", "p1"])
+        #expect(store.image("p1", .thumbnail) != nil)
+        #expect(store.image("p1", .full) == nil, "sizes are kept apart")
+        #expect(await service.requests == ["p1@thumb"])
+
+        let relaunched = ProfilePhotoStore(meService: service, diskCache: cache)
+        await relaunched.load("p1", .thumbnail)
+        #expect(relaunched.image("p1", .thumbnail) != nil)
+        #expect(await service.requests == ["p1@thumb"], "a relaunch reads the thumbnail from disk")
+
+        relaunched.purge()
+        #expect(relaunched.image("p1", .thumbnail) == nil)
+        #expect(!FileManager.default.fileExists(atPath: cache.path()), "no photos remain after sign-out")
+    }
+
+    @Test func failureIsRetriedOnceThenRemembered() async throws {
+        let service = FilePhotoService(folder: folder, missing: ["gone"])
+        let store = ProfilePhotoStore(meService: service, diskCache: cache)
+        await store.load("gone", .thumbnail)
+        #expect(store.hasFailed("gone", .thumbnail))
+        #expect(await service.requests == ["gone@thumb", "gone@thumb"])
+        await store.load("gone", .thumbnail)
+        #expect(await service.requests.count == 2, "a failed photo isn't requested again this session")
+        store.forget("gone")
+        #expect(!store.hasFailed("gone", .thumbnail))
+    }
+}

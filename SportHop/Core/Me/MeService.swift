@@ -16,8 +16,9 @@ protocol MeService: Sendable {
     /// All photo IDs in their new order; the first one becomes the avatar.
     func reorderPhotos(_ ids: [String]) async throws -> Me
     func deletePhoto(id: String) async throws -> Me
-    /// Short-lived signed URL (5 minutes) for a photo the user may see.
-    func photoURL(id: String) async throws -> URL
+    /// Short-lived signed URL (5 minutes) for a photo the user may see; `thumbnail` asks for the
+    /// ~200 px avatar copy (the server falls back to the full photo for older uploads).
+    func photoURL(id: String, thumbnail: Bool) async throws -> URL
     /// `POST /v1/me/delete-account`. Throws `APIError.forbidden("REAUTHENTICATION_REQUIRED")`
     /// unless the sign-in is recent. The server revokes every session.
     func deleteAccount() async throws
@@ -29,7 +30,7 @@ extension MeService {
     func uploadPhoto(_ jpeg: Data, slot: Int) async throws -> Me { throw APIError.notConfigured }
     func reorderPhotos(_ ids: [String]) async throws -> Me { throw APIError.notConfigured }
     func deletePhoto(id: String) async throws -> Me { throw APIError.notConfigured }
-    func photoURL(id: String) async throws -> URL { throw APIError.notConfigured }
+    func photoURL(id: String, thumbnail: Bool) async throws -> URL { throw APIError.notConfigured }
     func deleteAccount() async throws { throw APIError.notConfigured }
 }
 
@@ -92,8 +93,9 @@ struct LiveMeService: MeService {
         return envelope.data
     }
 
-    func photoURL(id: String) async throws -> URL {
-        let envelope: APIEnvelope<PhotoAccess> = try await client.get("v1/photos/\(id)")
+    func photoURL(id: String, thumbnail: Bool) async throws -> URL {
+        let envelope: APIEnvelope<PhotoAccess> = try await client.get(
+            "v1/photos/\(id)", query: thumbnail ? [URLQueryItem(name: "size", value: "thumb")] : [])
         return envelope.data.url
     }
 
@@ -272,7 +274,7 @@ actor MockMeService: MeService {
         return draft.me
     }
 
-    func photoURL(id: String) async throws -> URL { Self.photoFile(id) }
+    func photoURL(id: String, thumbnail: Bool) async throws -> URL { Self.photoFile(id) }
 
     func deleteAccount() async throws {
         let id = try await userID()

@@ -77,7 +77,10 @@ struct ReadinessView: View {
                 if photoRejected {
                     Text("Your photo wasn't approved")
                         .font(Theme.Fonts.title)
-                    Text("Add another photo in your profile to join or host events. It should clearly show you and follow the community guidelines.")
+                    Text("""
+                        Add another photo in your profile to join or host events. \
+                        It should clearly show you and follow the community guidelines.
+                        """)
                         .foregroundStyle(Theme.Colors.textMuted)
                 } else {
                     Text("Add a photo to join or host")

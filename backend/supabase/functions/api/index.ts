@@ -1,13 +1,19 @@
 // `api` Edge Function: /functions/v1/api/v1/... Deployed with verify_jwt = false because guest
 // routes (config, analytics) have no session; protected routes verify the token in router.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import jpegJs from "npm:jpeg-js@0.4.4";
 import { type Backend, handle, type RpcResult, textRejection } from "./router.ts";
+import { type JpegCodec, makeThumbnail } from "./thumbnail.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const bucket = () => service.storage.from("profile-photos");
+const jpegCodec: JpegCodec = {
+  decode: (jpeg) => jpegJs.decode(jpeg, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 4 }),
+  encode: (image, quality) => new Uint8Array(jpegJs.encode(image, quality).data),
+};
 
 function client(token: string | null) {
   return createClient(url, anonKey, {
@@ -70,6 +76,9 @@ const backend: Backend = {
       const { data, error } = await bucket().createSignedUrl(key, seconds);
       if (error) throw error;
       return data.signedUrl;
+    },
+    async thumbnail(jpeg) {
+      return makeThumbnail(jpeg, jpegCodec);
     },
   },
   // Comma-separated; the local moderator site by default.

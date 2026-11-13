@@ -303,7 +303,7 @@ private struct DiscoverContent: View {
     private func card(for event: EventSummary) -> some View {
         EventCard(model: cardModel(for: event)) { openEvent(event.id) }
             .task(id: event.id) {
-                for id in event.avatars ?? [] { await session.photos.load(id) }
+                await session.photos.loadThumbnails((event.avatars ?? []).compactMap(\.photoID))
             }
     }
 
@@ -318,7 +318,12 @@ private struct DiscoverContent: View {
             isBeginnerFriendly: event.beginnerFriendly,
             price: event.price,
             showsMembers: event.avatars != nil,
-            avatars: (event.avatars ?? []).map { AvatarItem(id: $0, initials: "", image: session.photos.images[$0].map(Image.init)) },
+            avatars: (event.avatars ?? []).enumerated().map { index, avatar in
+                AvatarItem(
+                    id: avatar.photoID ?? "\(index)",
+                    initials: avatar.initial ?? "",
+                    image: avatar.photoID.flatMap { session.photos.image($0, .thumbnail) }.map(Image.init))
+            },
             participantCount: event.participantCount,
             spotsLeft: event.spotsLeft
         )

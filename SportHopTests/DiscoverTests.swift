@@ -108,6 +108,13 @@ struct EventSummaryDecodingTests {
         #expect(event.avatars == nil, "guest answers have no avatars")
         #expect(event.eventTimeZone.identifier == "Asia/Tbilisi")
     }
+
+    @Test func decodesMemberAvatars() throws {
+        let member = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with:
+            #""spots_left": 3, "avatars": [{"photo_id": "p1", "initial": "N"}, {"photo_id": null, "initial": "D"}]}"#)
+        let envelope = try APIClient.decoder.decode(APIEnvelope<[EventSummary]>.self, from: Data(member.utf8))
+        #expect(envelope.data.first?.avatars == [.init(photoID: "p1", initial: "N"), .init(photoID: nil, initial: "D")])
+    }
 }
 
 @MainActor

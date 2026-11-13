@@ -170,7 +170,7 @@ struct DeepLinkTests {
         let rejected = [
             "sporthop://events/not-an-id", "sporthop://events/", "sporthop://profiles/\(id)",
             "sporthop://events/\(id)/members", "sporthop://events/\(id)/chat/extra",
-            "https://evil.example/events/\(id)", "com.googleusercontent.apps.123:/oauth2redirect",
+            "https://evil.example/events/\(id)", "com.googleusercontent.apps.123:/oauth2redirect"
         ]
         for text in rejected {
             #expect(DeepLink(url: try #require(URL(string: text))) == nil, "\(text)")

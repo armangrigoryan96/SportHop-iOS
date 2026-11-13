@@ -2,8 +2,19 @@ import CoreLocation
 import Foundation
 
 /// One event in Discover results (`GET /v1/events`): list rows, map markers and the preview
-/// card. Guests get counts only; `avatars` (photo IDs) come for signed-in members.
+/// card. Guests get counts only; `avatars` come for signed-in members.
 struct EventSummary: Decodable, Equatable, Identifiable, Sendable {
+    /// An accepted member in the preview stack: approved photo if any, and the first initial.
+    struct Avatar: Decodable, Equatable, Sendable {
+        let photoID: String?
+        let initial: String?
+
+        enum CodingKeys: String, CodingKey {
+            case photoID = "photo_id"
+            case initial
+        }
+    }
+
     struct Location: Decodable, Equatable, Sendable {
         let lat: Double
         let lng: Double
@@ -31,7 +42,7 @@ struct EventSummary: Decodable, Equatable, Identifiable, Sendable {
     /// Accepted members, host included.
     let participantCount: Int
     let spotsLeft: Int
-    let avatars: [String]?
+    let avatars: [Avatar]?
 
     enum CodingKeys: String, CodingKey {
         case id, title, location, timezone, currency, capacity, avatars
