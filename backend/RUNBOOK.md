@@ -68,6 +68,84 @@ Stop it with `select cron.unschedule('outbox-worker');`. To check the backlog:
 `select state, count(*), min(due_at) from public.outbox group by state;`. Rows in `failed` need a
 person: fix the cause, then set them back to `pending`.
 
+## Push notifications (APNs)
+
+The worker sends pushes only when these secrets exist; without them it skips the push and the
+inbox still works. They come from the paid Apple team (Keys → Apple Push Notifications service):
+
+```
+supabase secrets set APNS_KEY_ID=<key id> APNS_TEAM_ID=<team id> APNS_BUNDLE_ID=com.sporthop.app \
+  APNS_ENVIRONMENT=sandbox APNS_PRIVATE_KEY="$(cat AuthKey_<key id>.p8)"
+```
+
+`sandbox` for builds installed from Xcode, `production` for TestFlight and the App Store. The app
+also needs the Push Notifications capability (`aps-environment` entitlement) on that team.
+
+## Moderators and the moderator site (SC-10)
+
+The site is `admin/` (static, no build). Run it with `admin/serve.sh [dev|staging]` →
+http://localhost:5180; details in `admin/README.md`. For a hosted copy add its origin to the API
+secret `ADMIN_ORIGINS` (comma-separated) and to Authentication → URL Configuration → Redirect URLs.
+
+Give each moderator a **separate** SportHop account for the site. When an account passes TOTP,
+Supabase signs out its other sessions that did not, so a moderator using their everyday account
+would be signed out of the app each time they open the site.
+
+```sql
+-- grant (the account must be active: finished onboarding)
+insert into public.staff_roles (user_id, role) values ('<auth user id>', 'moderator');  -- or 'admin'
+-- revoke
+delete from public.staff_roles where user_id = '<auth user id>';
+-- who has a role
+select s.user_id, s.role, u.email from public.staff_roles s join auth.users u on u.id = s.user_id;
+```
+
+On the first visit the site enrols TOTP. A lost phone: delete the factor in Authentication →
+Users → the user, then the site enrols a new one. Without SMTP, Supabase mails a sign-in link
+instead of a code and allows only a few emails an hour; an operator can make a one-time link with
+the secret key: `POST /auth/v1/admin/generate_link {"type": "magiclink", "email": ..., "redirect_to":
+"http://localhost:5180/"}`. Before launch remove `http://localhost:5180/**` from Redirect URLs.
+
+Response target: 24 hours; harassment and inappropriate content are listed first.
+
+## Text filter rules (SC-10)
+
+Rules are rows, no deploy needed. `word` matches the start of a word after normalization (lower
+case, Cyrillic look-alikes and `0 @ $ 1 !` folded to letters, invisible characters dropped, runs of
+three or more equal letters collapsed), so a stem catches its endings. `regex` is a
+case-insensitive expression on the text; a broken one is refused when saved. Only changed text is
+checked, so a new rule never blocks edits to other fields.
+
+```sql
+select id, kind, value, category, enabled, note from public.text_filter_rules order by id;
+insert into public.text_filter_rules (kind, value, category, note) values ('word', '<stem>', 'abuse', '<why>');
+update public.text_filter_rules set enabled = false where id = <id>;
+select public.text_allowed('<sample text>');   -- try a text before relying on a rule
+```
+
+Avoid stems that start ordinary words (check EN and RU). Reports are never filtered.
+
+## Account deletion jobs (SC-10)
+
+`POST /v1/me/delete-account` makes the account inactive at once and queues an `account_deletion`
+outbox job; the worker removes files, personal rows and the auth user, normally within a minute.
+
+```sql
+select state, count(*), min(requested_at) from public.deletion_jobs group by state;
+select id, user_id, attempts, last_error from public.deletion_jobs where state = 'failed';
+```
+
+A `failed` job needs a person: fix the cause, then put the outbox row back to `pending`. The
+promise to members is seven days.
+
+## Release metrics (SC-10)
+
+The moderator site → Metrics (7/30/90 days) shows sign-up completion, photo approval time,
+request-to-acceptance, attendance (unknown kept apart from no-show), 30-day repeat attendance,
+chat send failures reported by the apps, and the outbox and moderation backlogs. Test and demo
+accounts (emails ending in `.test` or `.invalid`) are left out. The API error rate is not in the
+database: Supabase → Edge Functions → `api` → Invocations (status codes), or Logs.
+
 ## Roll back
 
 Each reversible migration has a script in `backend/supabase/rollback/`. Run them newest first, then

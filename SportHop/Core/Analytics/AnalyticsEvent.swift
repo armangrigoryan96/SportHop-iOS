@@ -6,6 +6,8 @@ enum AnalyticsEventName: String, Codable, CaseIterable, Sendable {
     case signInPrompted = "sign_in_prompted"
     case signInCompleted = "sign_in_completed"
     case createEventOpened = "create_event_opened"
+    /// A chat message that failed to send (the server only sees the ones that arrive).
+    case messageSendFailed = "message_send_failed"
 }
 
 /// One funnel event. The type holds ONLY the allowlisted properties from SC-01:

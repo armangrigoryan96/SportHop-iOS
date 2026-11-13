@@ -51,6 +51,7 @@ enum AuthMessages {
         case "too_long": "This is too long."
         case "too_many": "You've selected too many."
         case "outdated_version": "The document has been updated. Please review it again."
+        case "inappropriate": "Remove offensive words or spam."
         default: "Check this field."
         }
     }

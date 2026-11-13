@@ -135,7 +135,7 @@ struct ProfileBasicsStep: View {
     }
 }
 
-/// Optional: three photo slots. Joining and hosting need one approved photo.
+/// Optional: three photo slots. Joining and hosting need one photo (approved or in review).
 /// After the first photo the flow moves on; the other slots can be filled in Edit profile.
 struct PhotosStep: View {
     @Environment(AuthSession.self) private var session

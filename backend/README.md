@@ -51,7 +51,7 @@ Staff roles can only be granted by an operator in the database.
   A CHECK constraint also prevents an active account without age verification.
 - **Activation:** profile becomes discoverable (`account_state = active`) only after the age gate
   and display name, home city, ≥1 sport, ≥1 language. Joining/hosting additionally needs one
-  approved photo (`participation.ready`).
+  photo that is approved or still in review (`participation.ready`; SC-10).
 - **Apple name:** stored from auth metadata only when supplied; later sign-ins without a name
   never overwrite it. Apple private-relay emails are normal identities.
 - **Identities / linking (documented Supabase behavior):** Supabase links a new sign-in to an
@@ -63,6 +63,21 @@ Staff roles can only be granted by an operator in the database.
   Limitation: Supabase itself doesn't enforce the 10-minute rule on its linking endpoint.
 - New functions in `public` get EXECUTE for anon/authenticated by default in Supabase —
   every migration must revoke and grant explicitly (see the end of `*_api_functions.sql`).
+
+## Safety and moderation (SC-10)
+
+- **Reports and blocks** are member commands (`docs/api/README.md`). A block is enforced by the
+  database wherever the other member could appear; a report only opens a case.
+- **Moderator API** `/v1/admin/...` serves the web site in `admin/`. Every call needs a staff role
+  (`staff_roles`, granted by an operator in SQL), an active account and a session that passed TOTP
+  (`aal2`); the router and the SQL functions both check. Decisions are `moderation_actions` rows
+  plus `audit_logs`; reading a case, a member, an event or a photo is audited too.
+- **Photos** wait for review (`pending`); others see only `approved` ones.
+- **Text filter:** rules in `text_filter_rules`, enforced by triggers on every write of member text
+  (SQLSTATE `SH400` → `400 TEXT_NOT_ALLOWED`). See RUNBOOK.md.
+- **Account deletion:** `account_deletion_*` functions + the worker (`functions/worker/deletion.ts`).
+- **Metrics:** `api_admin_metrics(days)`, aggregates only, test accounts (`*.test`, `*.invalid`)
+  excluded.
 
 ## Later, when the cloud project exists
 

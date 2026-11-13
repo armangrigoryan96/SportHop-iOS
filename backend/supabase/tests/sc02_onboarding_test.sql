@@ -173,7 +173,12 @@ insert into profile_photos (owner_id, storage_key, slot)
   values ((select id from t where name = 'adult'), 'photos/a/1.jpg', 1);
 select pg_temp.act_as((select id from t where name = 'adult'));
 select pg_temp.check(api_me() #>> '{data,participation,photo_review_pending}' = 'true', 'pending photo is explained');
-select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'false', 'pending photo is not enough');
+select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true', 'a photo in review is enough to take part (SC-10)');
+reset role;
+update profile_photos set review_status = 'rejected' where owner_id = (select id from t where name = 'adult');
+select pg_temp.act_as((select id from t where name = 'adult'));
+select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'false'
+    and api_me() #> '{data,participation,missing}' = '["approved_photo"]', 'a rejected photo is not enough');
 reset role;
 update profile_photos set review_status = 'approved' where owner_id = (select id from t where name = 'adult');
 select pg_temp.act_as((select id from t where name = 'adult'));

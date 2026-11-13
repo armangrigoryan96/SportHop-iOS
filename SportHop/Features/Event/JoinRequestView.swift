@@ -7,6 +7,7 @@ struct JoinRequestView: View {
     let onDone: () -> Void
 
     @Environment(\.membershipService) private var service
+    @Environment(PushRegistrar.self) private var registrar
     @Environment(\.dismiss) private var dismiss
     @State private var note = ""
     @State private var isBusy = false
@@ -110,6 +111,8 @@ struct JoinRequestView: View {
         defer { isBusy = false }
         do {
             result = try await service.request(eventID: event.id, note: trimmed).status
+            // The first request is when hearing back starts to matter (SC-09).
+            await registrar.askAfterFirstAction()
         } catch {
             message = MembershipMessages.command(error)
         }

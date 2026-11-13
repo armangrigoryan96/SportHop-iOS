@@ -4,10 +4,13 @@ import Foundation
 struct APIEnvelope<Value: Decodable>: Decodable {
     let data: Value
     let nextCursor: String?
+    /// Only `GET /v1/me/notifications` sends it.
+    var unreadCount: Int?
 
     enum CodingKeys: String, CodingKey {
         case data
         case nextCursor = "next_cursor"
+        case unreadCount = "unread_count"
     }
 }
 

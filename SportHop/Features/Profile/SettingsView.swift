@@ -1,20 +1,17 @@
 import SwiftUI
 
 /// Settings: UI language, notifications, sign-in methods, legal documents and sign out.
-/// Blocked users, support and Delete account arrive with SC-10.
+/// Blocked members, own reports and Delete account (SC-10).
 struct SettingsView: View {
     @Environment(AuthSession.self) private var session
     @Environment(ConfigStore.self) private var configStore
-    @Environment(\.openURL) private var openURL
     @State private var isSigningOut = false
 
     var body: some View {
         List {
             Section {
                 LanguagePicker()
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                } label: {
+                NavigationLink { NotificationSettingsView() } label: {
                     Label("Notifications", systemImage: "bell")
                 }
             }
@@ -23,6 +20,14 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { SignInMethodsView() } label: {
                         Label("Sign-in methods", systemImage: "person.badge.key")
+                    }
+                }
+                Section {
+                    NavigationLink { BlockedMembersView() } label: {
+                        Label("Blocked members", systemImage: "hand.raised.slash")
+                    }
+                    NavigationLink { MyReportsView() } label: {
+                        Label("My reports", systemImage: "flag")
                     }
                 }
             }
@@ -40,6 +45,9 @@ struct SettingsView: View {
 
             if session.isSignedIn {
                 Section {
+                    NavigationLink { DeleteAccountView() } label: {
+                        Label("Delete account", systemImage: "person.crop.circle.badge.xmark")
+                    }
                     Button("Sign out", role: .destructive) {
                         isSigningOut = true
                         Task {

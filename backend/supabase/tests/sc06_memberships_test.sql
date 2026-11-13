@@ -283,14 +283,14 @@ select pg_temp.check(pg_temp.st(public.api_event_decision(pg_temp.ev('wait'), pg
   'the host admits from the waitlist');
 select pg_temp.check(pg_temp.err(public.api_event_leave(pg_temp.ev('wait'))) = 'IS_HOST', 'hosts cancel instead of leaving');
 
--- My joined events --------------------------------------------------------------------------------
+-- My upcoming events ------------------------------------------------------------------------------
 select pg_temp.as_('cat');
 select pg_temp.check((select jsonb_object_agg(i->>'id', i->>'membership_status')
-    from jsonb_array_elements(public.api_me_events('joined')->'data') i)
+    from jsonb_array_elements(public.api_me_events('upcoming')->'data') i)
   = jsonb_build_object(pg_temp.ev('paid'), 'pending', pg_temp.ev('wait'), 'accepted'),
-  'joined lists open requests and accepted places');
+  'Upcoming lists open requests and accepted places');
 select pg_temp.as_('dan');
-select pg_temp.check(public.api_me_events('joined')->'data' = '[]', 'declined and left events are not listed');
+select pg_temp.check(public.api_me_events('upcoming')->'data' = '[]', 'declined and left events are not listed');
 
 -- Suspended and blocked members at admission ------------------------------------------------------
 select pg_temp.as_('eve');

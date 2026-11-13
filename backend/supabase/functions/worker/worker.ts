@@ -6,13 +6,13 @@ export type OutboxStore = {
   claim(limit: number): Promise<OutboxRow[]>;
   complete(id: string, attempt: number): Promise<void>;
   fail(id: string, attempt: number, error: string): Promise<void>;
-  /** Time-based state changes that queue their own outbox rows (requests expire at the start). */
+  /** Time-based state changes that queue their own outbox rows (requests expire at the start, events complete at the end). */
   housekeeping?(): Promise<void>;
 };
 
 export type Handler = (row: OutboxRow) => Promise<void>;
 
-// Later tickets register real deliveries here (push is SC-09). `ping` only proves the pipeline.
+// `ping` only proves the pipeline; index.ts adds `push` and `reminder` (push.ts).
 export const handlers: Record<string, Handler> = {
   ping: async () => {},
 };
@@ -56,7 +56,8 @@ function sameSecret(a: string, b: string): boolean {
 }
 
 // Not a client API: only the scheduler knows the secret. No secret configured means closed.
-export async function handleWorkerRequest(request: Request, secret: string | undefined, store: OutboxStore): Promise<Response> {
+export async function handleWorkerRequest(request: Request, secret: string | undefined, store: OutboxStore,
+  registry: Record<string, Handler> = handlers): Promise<Response> {
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   if (!secret) return json(503, { error: { code: "TEMPORARILY_UNAVAILABLE", message: "Try again later" } });
@@ -65,7 +66,7 @@ export async function handleWorkerRequest(request: Request, secret: string | und
   }
   if (request.method !== "POST") return json(404, { error: { code: "NOT_FOUND", message: "Not found" } });
   try {
-    return json(200, { data: await runOnce(store) });
+    return json(200, { data: await runOnce(store, registry) });
   } catch {
     return json(503, { error: { code: "TEMPORARILY_UNAVAILABLE", message: "Try again later" } });
   }

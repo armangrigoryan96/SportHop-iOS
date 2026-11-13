@@ -42,6 +42,8 @@ struct ProfileView: View {
             }
         }
         .refreshable { await session.refreshMe() }
+        // Photo review happens on the server, so reload on every visit to see the current status.
+        .task { await session.refreshMe() }
     }
 }
 
@@ -115,7 +117,10 @@ private struct OwnProfileContent: View {
     @ViewBuilder
     private var readiness: some View {
         if me.participation.photoReviewPending {
-            Label("Your photo is being reviewed", systemImage: "hourglass")
+            Label("Your photo is being reviewed. Others will see it once it's approved", systemImage: "hourglass")
+                .font(Theme.Fonts.caption)
+        } else if !me.participation.ready, me.photos.contains(where: { $0.reviewStatus == .rejected }) {
+            Label("Your photo wasn't approved. Add another one to join or host events", systemImage: "exclamationmark.triangle")
                 .font(Theme.Fonts.caption)
         } else if !me.participation.ready {
             Label("Add a photo to join or host events", systemImage: "person.crop.square.badge.camera")
@@ -148,5 +153,7 @@ private struct OwnProfileContent: View {
         .environment(session)
         .environment(ProtectedActionGate(session: session))
         .environment(ConfigStore(service: MockConfigService()))
+        .environment(InboxStore(service: UnconfiguredNotificationService()))
+        .environment(PushRegistrar.shared)
 }
 #endif

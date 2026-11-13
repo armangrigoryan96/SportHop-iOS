@@ -74,3 +74,35 @@ struct CancelEventView: View {
         }
     }
 }
+
+/// Shown at the top of a cancelled event, with the host's reason.
+struct CancelledEventNotice: View {
+    let event: EventDetail
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            Label("This event was cancelled", systemImage: "xmark.circle")
+                .font(Theme.Fonts.headline)
+            if let reason = event.cancelReason {
+                TranslatableText(text: reason)
+            }
+            Text("Refunds are arranged with the organizer.")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+extension EventDetailsView {
+    /// Leaving never resets a payment: settling up stays between the player and the host.
+    static func leaveMessage(_ event: EventDetail) -> LocalizedStringKey {
+        guard event.viewer.action == .openChat else { return "You can send a new request later if places remain." }
+        if event.viewer.paymentStatus == .hostConfirmed {
+            // swiftlint:disable:next line_length
+            return "The host confirmed your payment. Any refund is between you and the host. You'll lose access to the chat and payment details."
+        }
+        return "Your place goes to someone else. You'll lose access to the chat and payment details."
+    }
+}

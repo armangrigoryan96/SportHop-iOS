@@ -12,6 +12,7 @@ struct DiscoverView: View {
     @State private var isCreatingEvent = false
     @State private var isShowingFilters = false
     @State private var openedEventID: String?
+    @State private var isShowingInbox = false
 
     var body: some View {
         Group {
@@ -26,6 +27,11 @@ struct DiscoverView: View {
         .navigationTitle("Discover")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if session.isSignedIn {
+                ToolbarItem(placement: .topBarLeading) {
+                    InboxBellButton { isShowingInbox = true }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button(action: createEvent) {
                     Label("Create event", systemImage: "plus")
@@ -49,6 +55,9 @@ struct DiscoverView: View {
         .navigationDestination(item: $openedEventID) { id in
             EventDetailsView(eventID: id)
         }
+        .navigationDestination(isPresented: $isShowingInbox) {
+            InboxView()
+        }
         .task {
             if model == nil {
                 model = DiscoverModel(service: eventService, location: DeviceLocationProvider())
@@ -60,6 +69,10 @@ struct DiscoverView: View {
         }
         // Avatars and rosters depend on being signed in.
         .onChange(of: session.isSignedIn) { _, _ in
+            Task { await model?.reload() }
+        }
+        // A blocked host's events leave the list; an unblocked host's come back.
+        .onReceive(NotificationCenter.default.publisher(for: .blocksChanged)) { _ in
             Task { await model?.reload() }
         }
     }
@@ -323,6 +336,9 @@ private struct DiscoverContent: View {
         .environment(ProtectedActionGate(session: session))
         .environment(store)
         .environment(Analytics(sink: LoggingAnalyticsSink()))
+        .environment(InboxStore(service: UnconfiguredNotificationService()))
+        .environment(PushRegistrar.shared)
+        .environment(NotificationRouter.shared)
         .task { await store.load() }
 }
 #endif

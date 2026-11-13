@@ -17,6 +17,9 @@ struct EventDetailsView: View {
     @State private var requesting: EventDetail?
     @State private var leaving: EventDetail?
     @State private var leaveError: LocalizedStringKey?
+    @State private var showsChat = false
+    @State private var reporting: ReportTarget?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         LoadStateView(
@@ -27,12 +30,34 @@ struct EventDetailsView: View {
             content: { event in
                 EventDetailsContent(
                     event: event, onEdit: { Task { await edit() } }, onCancel: { isCancelling = true },
-                    onRequest: { requesting = event }, onLeave: { leaving = event }, onChanged: reload)
+                    onRequest: { requesting = event }, onLeave: { leaving = event },
+                    onOpenChat: { showsChat = true }, onChanged: reload)
             }
         )
         .background(Theme.Colors.background)
         .navigationTitle("Event")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Host and accepted members, also while the chat is read-only after the event.
+            if case .loaded(let event) = state, event.privateDetails != nil, event.status != .draft {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showsChat = true } label: {
+                        Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                    }
+                }
+            }
+            if case .loaded(let event) = state, session.isSignedIn, !event.viewer.isHost, event.status != .draft {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Report event", systemImage: "flag") { reporting = ReportTarget(kind: .event, id: event.id) }
+                }
+            }
+        }
+        .sheet(item: $reporting) { target in
+            NavigationStack { ReportView(target: target) }
+        }
+        .navigationDestination(isPresented: $showsChat) {
+            ConversationView(eventID: eventID)
+        }
         .sheet(item: $editing, onDismiss: reload) { event in
             NavigationStack {
                 EventFormView(event: event) { _ in }
@@ -70,6 +95,12 @@ struct EventDetailsView: View {
             Text(manageError ?? "")
         }
         .task { await load() }
+        // Blocking the host makes this event unavailable: close it together with the profile.
+        .environment(\.closeAfterBlocking) { userID in
+            guard case .loaded(let event) = state, event.host.id == userID else { return false }
+            dismiss()
+            return true
+        }
         .refreshable { await load() }
         .onChange(of: session.isSignedIn) { _, _ in Task { await load() } }
     }
@@ -80,16 +111,6 @@ struct EventDetailsView: View {
         case .waitlisted: "Leave the waitlist?"
         default: "Withdraw your request?"
         }
-    }
-
-    /// Leaving never resets a payment: settling up stays between the player and the host.
-    static func leaveMessage(_ event: EventDetail) -> LocalizedStringKey {
-        guard event.viewer.action == .openChat else { return "You can send a new request later if places remain." }
-        if event.viewer.paymentStatus == .hostConfirmed {
-            // swiftlint:disable:next line_length
-            return "The host confirmed your payment. Any refund is between you and the host. You'll lose access to the chat and payment details."
-        }
-        return "Your place goes to someone else. You'll lose access to the chat and payment details."
     }
 
     /// Takes the event from the dialog: closing the dialog has already cleared `leaving`.
@@ -131,6 +152,7 @@ private struct EventDetailsContent: View {
     let onCancel: () -> Void
     let onRequest: () -> Void
     let onLeave: () -> Void
+    let onOpenChat: () -> Void
     let onChanged: () -> Void
     @Environment(ConfigStore.self) private var configStore
     @Environment(AuthSession.self) private var session
@@ -140,7 +162,7 @@ private struct EventDetailsContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.large) {
                 if event.status == .cancelled {
-                    cancelledNotice
+                    CancelledEventNotice(event: event)
                 }
                 SportArtwork(sportID: event.sportID)
 
@@ -153,7 +175,11 @@ private struct EventDetailsContent: View {
                     EventTimeLabel(start: event.startAt, end: event.endAt, eventTimeZone: event.eventTimeZone)
                 }
 
+                if event.viewer.blockedMemberPresent == true {
+                    BlockedMemberNotice()
+                }
                 hostRow
+                PostEventSection(event: event, onChanged: onChanged)
                 MemberPrivateSection(event: event, onChanged: onChanged)
                 venue
                 costs
@@ -171,27 +197,13 @@ private struct EventDetailsContent: View {
             .padding(Theme.Spacing.medium)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel, onRequest: onRequest, onLeave: onLeave)
+            EventActionBar(event: event, onEdit: onEdit, onCancel: onCancel, onRequest: onRequest, onLeave: onLeave,
+                           onOpenChat: onOpenChat)
         }
     }
 
     private var sportName: String {
         configStore.config?.sports.first { $0.id == event.sportID }?.names.name(for: locale) ?? event.sportID
-    }
-
-    private var cancelledNotice: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-            Label("This event was cancelled", systemImage: "xmark.circle")
-                .font(Theme.Fonts.headline)
-            if let reason = event.cancelReason {
-                TranslatableText(text: reason)
-            }
-            Text("Refunds are arranged with the organizer.")
-                .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     // MARK: Host
@@ -289,11 +301,12 @@ private struct EventDetailsContent: View {
     // MARK: Participants
 
     private var participants: some View {
-        section("Who's going") {
+        section(event.viewer.action == .ended ? "Who was there" : "Who's going") {
             VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 Text(event.spotsLeft > 0 ? "\(event.participantCount) of \(event.capacity) places taken" : "Full")
                     .font(Theme.Fonts.body)
-                if event.viewer.action == .manage {
+                // After the end the host still comes here to mark attendance.
+                if event.viewer.action == .manage || event.viewer.attendanceOpen == true {
                     manageLink
                 }
                 if let roster = event.roster {
@@ -327,7 +340,11 @@ private struct EventDetailsContent: View {
     private var manageLink: some View {
         NavigationLink { ManageMembersView(event: event, onChanged: onChanged) } label: {
             HStack {
-                Label("Requests and players", systemImage: "person.2")
+                if event.viewer.action == .manage {
+                    Label("Requests and players", systemImage: "person.2")
+                } else {
+                    Label("Mark attendance", systemImage: "checklist")
+                }
                 Spacer(minLength: 0)
                 if let count = event.viewer.requestCount, count > 0 {
                     Text(verbatim: "\(count)")
@@ -371,23 +388,5 @@ struct SportArtwork: View {
                     .foregroundStyle(Theme.Colors.onPrimary.opacity(0.9))
             }
             .accessibilityHidden(true)
-    }
-}
-
-/// Round member photo, or initials while there is none.
-struct MemberAvatar: View {
-    let photoID: String?
-    let name: String
-    var size: CGFloat = 40
-    @Environment(AuthSession.self) private var session
-
-    var body: some View {
-        AvatarStack(avatars: [AvatarItem(
-            id: photoID ?? name,
-            initials: String(name.prefix(1)),
-            image: photoID.flatMap { session.photos.images[$0] }.map(Image.init))], size: size)
-            .task(id: photoID) {
-                if let photoID { await session.photos.load(photoID) }
-            }
     }
 }

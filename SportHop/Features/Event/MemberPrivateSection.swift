@@ -23,11 +23,7 @@ struct MemberPrivateSection: View {
                         .textSelection(.enabled)
                 }
                 if let url = details.externalGroupURL {
-                    Link(destination: url) {
-                        Label(url.host() == "t.me" ? "Open Telegram group" : "Open WhatsApp group",
-                              systemImage: "bubble.left.and.bubble.right")
-                    }
-                    .buttonStyle(.secondary)
+                    ExternalGroupLink(url: url)
                 }
                 if details.paymentInstructions.isEmpty && details.externalGroupURL == nil {
                     Text("The host hasn't added payment details or a group link.")

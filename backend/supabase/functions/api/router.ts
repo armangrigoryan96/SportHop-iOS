@@ -18,8 +18,12 @@ export interface Backend {
   rpc(fn: string, args: Record<string, unknown>, token: string | null): Promise<RpcResult>;
   /** Calls a database function with the service role (for steps clients must not call directly). */
   serviceRpc(fn: string, args: Record<string, unknown>): Promise<RpcResult>;
+  /** Revokes every session of the token's user, on all devices. */
+  signOutEverywhere(token: string): Promise<void>;
   /** Private `profile-photos` bucket, accessed with the service role. */
   photos: PhotoStorage;
+  /** Origins of the moderator web site, allowed to call /v1/admin/... from a browser. */
+  adminOrigins?: string[];
 }
 
 export interface PhotoStorage {
@@ -46,18 +50,21 @@ type Session = { token: string; userId: string; claims: Record<string, unknown> 
 export async function handle(request: Request, backend: Backend, now: () => Date = () => new Date()): Promise<Response> {
   const requestId = crypto.randomUUID();
   const ctx: Context = { request, requestId, backend, now };
-  try {
-    return await route(ctx);
-  } catch {
-    return errorResponse(ctx, { status: 503, code: "TEMPORARILY_UNAVAILABLE", message: "Try again later" });
-  }
-}
-
-async function route(ctx: Context): Promise<Response> {
-  const { request } = ctx;
   // Deployed as /functions/v1/api/v1/...; the function sees /api/v1/...
   const path = new URL(request.url).pathname.replace(/^\/(functions\/v1\/)?api(?=\/)/, "").replace(/\/+$/, "");
   const method = request.method.toUpperCase();
+  const admin = path.startsWith("/v1/admin/");
+  let response: Response;
+  try {
+    response = admin ? await adminRoute(ctx, path, method) : await route(ctx, path, method);
+  } catch {
+    response = errorResponse(ctx, { status: 503, code: "TEMPORARILY_UNAVAILABLE", message: "Try again later" });
+  }
+  return admin ? withCors(ctx, response) : response;
+}
+
+async function route(ctx: Context, path: string, method: string): Promise<Response> {
+  const { request } = ctx;
 
   if (path === "/v1/config" && method === "GET") {
     return fromRpc(ctx, await ctx.backend.rpc("api_config", {}, null));
@@ -223,11 +230,130 @@ async function route(ctx: Context): Promise<Response> {
     }, session.token));
   }
 
+  // After the event (SC-07): host-entered attendance and the private "play again?" answer.
+  const attendance = path.match(new RegExp(`^/v1/events/(${UUID})/attendance$`, "i"));
+  if (attendance && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const userId = typeof body.user_id === "string" && new RegExp(`^${UUID}$`, "i").test(body.user_id) ? body.user_id : null;
+    if (!userId) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid user_id", field_errors: { user_id: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_attendance", {
+      p_event_id: attendance[1], p_user_id: userId,
+      p_attendance: typeof body.attendance === "string" ? body.attendance : null,
+    }, session.token));
+  }
+
+  const feedback = path.match(new RegExp(`^/v1/events/(${UUID})/feedback$`, "i"));
+  if (feedback && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_feedback", {
+      p_event_id: feedback[1], p_answer: typeof body.answer === "string" ? body.answer : null,
+    }, session.token));
+  }
+
+  // A retried duplicate with the same Idempotency-Key returns the same draft.
+  const duplicate = path.match(new RegExp(`^/v1/events/(${UUID})/duplicate$`, "i"));
+  if (duplicate && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const key = request.headers.get("Idempotency-Key")?.trim() ?? "";
+    if (!new RegExp(`^${UUID}$`, "i").test(key)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Idempotency-Key header must be a UUID" });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_duplicate", { p_event_id: duplicate[1], p_idempotency_key: key }, session.token));
+  }
+
+  // Event chat (SC-08). A retried send with the same client_message_id returns the stored message.
+  if (path === "/v1/me/chats" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_chats", {}, session.token));
+  }
+
+  const messages = path.match(new RegExp(`^/v1/events/(${UUID})/messages$`, "i"));
+  if (messages && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    const cursors: Record<string, number | null> = {};
+    for (const name of ["before", "after"]) {
+      const value = params.get(name);
+      if (value !== null && !/^\d{1,18}$/.test(value)) {
+        return errorResponse(ctx, { status: 400, code: "VALIDATION", message: `Invalid ${name}`, field_errors: { [name]: "invalid" } });
+      }
+      cursors[name] = value === null ? null : Number(value);
+    }
+    const result = await ctx.backend.rpc("api_event_messages", {
+      p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after,
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  if (messages && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const clientId = typeof body.client_message_id === "string" && new RegExp(`^${UUID}$`, "i").test(body.client_message_id)
+      ? body.client_message_id : null;
+    if (!clientId) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "client_message_id must be a UUID", field_errors: { client_message_id: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_message_send", {
+      p_event_id: messages[1], p_text: typeof body.text === "string" ? body.text : null, p_client_id: clientId,
+    }, session.token));
+  }
+
+  const message = path.match(new RegExp(`^/v1/messages/(${UUID})$`, "i"));
+  if (message && method === "DELETE") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_delete", { p_message_id: message[1] }, session.token));
+  }
+
+  const hide = path.match(new RegExp(`^/v1/messages/(${UUID})/hide$`, "i"));
+  if (hide && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_hide", { p_message_id: hide[1] }, session.token));
+  }
+
+  const chatSetting = path.match(new RegExp(`^/v1/events/(${UUID})/chat-(read|mute)$`, "i"));
+  if (chatSetting && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (chatSetting[2] === "read") {
+      const sequence = body.last_read_sequence;
+      if (!Number.isSafeInteger(sequence) || (sequence as number) < 0) {
+        return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid last_read_sequence", field_errors: { last_read_sequence: "invalid" } });
+      }
+      return fromRpc(ctx, await ctx.backend.rpc("api_chat_read", { p_event_id: chatSetting[1], p_sequence: sequence }, session.token));
+    }
+    if (typeof body.muted !== "boolean") {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "muted must be true or false", field_errors: { muted: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_chat_mute", { p_event_id: chatSetting[1], p_muted: body.muted }, session.token));
+  }
+
   if (path === "/v1/me/events" && method === "GET") {
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
-    const section = new URL(request.url).searchParams.get("section");
-    return fromRpc(ctx, await ctx.backend.rpc("api_me_events", { p_section: section }, session.token));
+    const params = new URL(request.url).searchParams;
+    const result = await ctx.backend.rpc("api_me_events", {
+      p_section: params.get("section"), p_cursor: params.get("cursor"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
   }
 
   if (path === "/v1/venues" && method === "GET") {
@@ -284,6 +410,103 @@ async function route(ctx: Context): Promise<Response> {
     return json(ctx, 200, { data: { id: photoView[1], url, expires_at: expiresAt } });
   }
 
+  // Notifications (SC-09). The inbox is the record; pushes are best-effort on top of it.
+  if (path === "/v1/me/devices" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const text = (name: string) => (typeof body[name] === "string" ? body[name] : null);
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_register_device", {
+      p_installation_id: text("installation_id"), p_platform: text("platform"), p_token: text("token"),
+    }, session.token));
+  }
+
+  if (path === "/v1/me/notifications" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const result = await ctx.backend.rpc("api_me_notifications", {
+      p_cursor: new URL(request.url).searchParams.get("cursor"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
+  }
+
+  if (path === "/v1/me/notifications/read" && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const ids = body.ids;
+    if (ids !== undefined && ids !== null
+        && !(Array.isArray(ids) && ids.every((id) => typeof id === "string" && new RegExp(`^${UUID}$`, "i").test(id)))) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "ids must be a list of UUIDs", field_errors: { ids: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_notifications_read", { p_ids: ids ?? null }, session.token));
+  }
+
+  if (path === "/v1/me/notification-settings" && (method === "GET" || method === "PATCH")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    if (method === "GET") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_me_notification_settings", {}, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_update_notification_settings", { payload: body }, session.token));
+  }
+
+  // Account deletion (SC-10). Needs a recent sign-in. The account stops working at once and every
+  // session is revoked; the worker removes the data afterwards. Repeating it is harmless.
+  if (path === "/v1/me/delete-account" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const authenticatedAt = lastAuthenticatedAt(session.claims);
+    const age = authenticatedAt === null ? Infinity : ctx.now().getTime() / 1000 - authenticatedAt;
+    if (age > RECENT_AUTH_SECONDS) {
+      return errorResponse(ctx, { status: 403, code: "REAUTHENTICATION_REQUIRED", message: "Sign in again to delete your account" });
+    }
+    const result = await ctx.backend.serviceRpc("account_deletion_request", { p_user_id: session.userId });
+    if (result.error) return errorResponse(ctx, result.error);
+    await ctx.backend.signOutEverywhere(session.token);
+    return json(ctx, 200, { data: result.data });
+  }
+
+  // Safety (SC-10). Reports go to moderators only; blocks are enforced by the database.
+  if (path === "/v1/reports" && method === "POST") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const targetId = typeof body.target_id === "string" && new RegExp(`^${UUID}$`, "i").test(body.target_id) ? body.target_id : null;
+    if (!targetId) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid target_id", field_errors: { target_id: "invalid" } });
+    }
+    const text = (name: string) => (typeof body[name] === "string" ? body[name] : null);
+    return fromRpc(ctx, await ctx.backend.rpc("api_report_create", {
+      p_target_type: text("target_type"), p_target_id: targetId, p_reason: text("reason"), p_explanation: text("explanation"),
+    }, session.token));
+  }
+
+  if (path === "/v1/me/reports" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_reports", {}, session.token));
+  }
+
+  if (path === "/v1/me/blocks" && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc("api_me_blocks", {}, session.token));
+  }
+
+  const block = path.match(new RegExp(`^/v1/me/blocks/(${UUID})$`, "i"));
+  if (block && (method === "POST" || method === "DELETE")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    return fromRpc(ctx, await ctx.backend.rpc(method === "POST" ? "api_block" : "api_unblock", { p_user_id: block[1] }, session.token));
+  }
+
   const device = path.match(/^\/v1\/me\/devices\/([0-9A-Za-z-]{8,64})$/);
   if (device && method === "DELETE") {
     const session = await requireSession(ctx);
@@ -307,6 +530,108 @@ async function route(ctx: Context): Promise<Response> {
   }
 
   return errorResponse(ctx, { status: 404, code: "NOT_FOUND", message: "Not found" });
+}
+
+// Moderator web site (SC-10). Staff only, after the second factor (TOTP, session aal2); the
+// database checks both again, and audits every read and decision.
+async function adminRoute(ctx: Context, path: string, method: string): Promise<Response> {
+  if (method === "OPTIONS") return new Response(null, { status: 204 });
+  const session = await requireSession(ctx);
+  if (session instanceof Response) return session;
+  if (session.claims.aal !== "aal2") {
+    return errorResponse(ctx, { status: 403, code: "MFA_REQUIRED", message: "Confirm the code from your authenticator app" });
+  }
+  const call = async (fn: string, args: Record<string, unknown>) => fromRpc(ctx, await ctx.backend.rpc(fn, args, session.token));
+  const params = new URL(ctx.request.url).searchParams;
+  const isUuid = (value: unknown): value is string => typeof value === "string" && new RegExp(`^${UUID}$`, "i").test(value);
+  const text = (body: Record<string, unknown>, name: string) => (typeof body[name] === "string" ? body[name] : null);
+  // A decision: {reason, report_id?}. report_id links it to a case.
+  const readDecision = async (): Promise<Record<string, unknown> | Response> => {
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (body.report_id !== undefined && body.report_id !== null && !isUuid(body.report_id)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid report_id", field_errors: { report_id: "invalid" } });
+    }
+    return { ...body, p_report_id: body.report_id ?? null, p_reason: text(body, "reason") };
+  };
+
+  if (path === "/v1/admin/me" && method === "GET") return call("api_admin_me", {});
+  if (path === "/v1/admin/reports" && method === "GET") return call("api_admin_reports", { p_state: params.get("state") });
+  if (path === "/v1/admin/users" && method === "GET") return call("api_admin_users", { p_q: params.get("q") });
+  if (path === "/v1/admin/photos" && method === "GET") return call("api_admin_photos", { p_state: params.get("state") });
+  if (path === "/v1/admin/metrics" && method === "GET") {
+    const days = params.get("days");
+    if (days !== null && !/^\d{1,3}$/.test(days)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid days", field_errors: { days: "invalid" } });
+    }
+    return call("api_admin_metrics", { p_days: days === null ? null : Number(days) });
+  }
+  if (path === "/v1/admin/actions" && method === "GET") {
+    const target = params.get("target_id");
+    if (target !== null && !isUuid(target)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid target_id", field_errors: { target_id: "invalid" } });
+    }
+    return call("api_admin_actions", { p_target_id: target });
+  }
+
+  const match = path.match(new RegExp(`^/v1/admin/(reports|users|events|messages|photos)/(${UUID})(?:/([a-z]+))?$`, "i"));
+  if (!match) return errorResponse(ctx, { status: 404, code: "NOT_FOUND", message: "Not found" });
+  const [, kind, id, command] = match;
+  const key = `${method} ${kind}${command ? `/${command}` : ""}`;
+
+  if (key === "GET reports") return call("api_admin_report", { p_report_id: id });
+  if (key === "GET users") return call("api_admin_user", { p_user_id: id });
+  if (key === "GET events") return call("api_admin_event", { p_event_id: id });
+  if (key === "GET photos") {
+    const result = await ctx.backend.rpc("api_admin_photo_access", { p_photo_id: id }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    const url = await ctx.backend.photos.signedUrl(result.storage!.key!, PHOTO_URL_SECONDS);
+    const expiresAt = new Date(ctx.now().getTime() + PHOTO_URL_SECONDS * 1000).toISOString();
+    return json(ctx, 200, { data: { id, url, expires_at: expiresAt } });
+  }
+  if (method === "POST" && kind === "reports" && ["note", "close", "reopen"].includes(command)) {
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return call("api_admin_report_update", { p_report_id: id, p_action: command, p_note: text(body, "note") });
+  }
+
+  const commands: Record<string, (args: Record<string, unknown>) => [string, Record<string, unknown>]> = {
+    "POST messages/remove": (a) => ["api_admin_message_remove", { p_message_id: id, p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST events/hide": (a) => ["api_admin_event_visibility", { p_event_id: id, p_hidden: true, p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST events/unhide": (a) => ["api_admin_event_visibility", { p_event_id: id, p_hidden: false, p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST events/cancel": (a) => ["api_admin_event_cancel", { p_event_id: id, p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST photos/approve": (a) => ["api_admin_photo_review", { p_photo_id: id, p_decision: "approve", p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST photos/reject": (a) => ["api_admin_photo_review", { p_photo_id: id, p_decision: "reject", p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST users/suspend": (a) => ["api_admin_user_suspend", { p_user_id: id, p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "POST users/reactivate": (a) => ["api_admin_user_reactivate", { p_user_id: id, p_report_id: a.p_report_id, p_reason: a.p_reason }],
+    "PATCH events/attendance": (a) => ["api_admin_attendance", {
+      p_event_id: id, p_user_id: a.user_id, p_attendance: typeof a.attendance === "string" ? a.attendance : null,
+      p_report_id: a.p_report_id, p_reason: a.p_reason,
+    }],
+  };
+  const handler = commands[key];
+  if (!handler) return errorResponse(ctx, { status: 404, code: "NOT_FOUND", message: "Not found" });
+  const args = await readDecision();
+  if (args instanceof Response) return args;
+  if (key === "PATCH events/attendance" && !isUuid(args.user_id)) {
+    return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid user_id", field_errors: { user_id: "invalid" } });
+  }
+  const [fn, rpcArgs] = handler(args);
+  return call(fn, rpcArgs);
+}
+
+// Lets the moderator site call /v1/admin/... from its own origin; other origins get no CORS headers.
+function withCors(ctx: Context, response: Response): Response {
+  const origin = ctx.request.headers.get("Origin");
+  if (origin && ctx.backend.adminOrigins?.includes(origin)) {
+    response.headers.set("Access-Control-Allow-Origin", origin);
+    response.headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    response.headers.set("Access-Control-Expose-Headers", "X-Request-Id");
+    response.headers.set("Access-Control-Max-Age", "600");
+  }
+  response.headers.append("Vary", "Origin");
+  return response;
 }
 
 // Checks the uploaded file, strips its metadata in place, then commits it to its slot.
@@ -409,6 +734,23 @@ export function parseEventQuery(params: URLSearchParams): { p: Record<string, un
   }
 
   return Object.keys(errors).length ? { field_errors: errors } : { p };
+}
+
+/**
+ * Text refused by the database filter (SQLSTATE SH400, detail = the API field) becomes a normal
+ * 400 answer the apps can show next to the field; anything else stays an error. See
+ * migrations/*_text_filter.sql.
+ */
+export function textRejection(error: { code?: string; details?: string | null }): RpcResult | null {
+  if (error.code !== "SH400") return null;
+  const field = error.details && /^[a-z_]{1,40}$/.test(error.details) ? error.details : "text";
+  return {
+    error: {
+      status: 400, code: "TEXT_NOT_ALLOWED",
+      message: "Remove offensive words or spam. If you think this is a mistake, contact support",
+      field_errors: { [field]: "inappropriate" },
+    },
+  };
 }
 
 /** Latest authentication time (seconds) from the Supabase JWT `amr` claim. */

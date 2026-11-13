@@ -60,12 +60,14 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let displayName: String
         let photoID: String?
         let role: String
+        /// Host view of an accepted player only.
+        let attendance: AttendanceStatus?
 
         var id: String { userID }
         var isHost: Bool { role == "host" }
 
         enum CodingKeys: String, CodingKey {
-            case role
+            case role, attendance
             case userID = "user_id"
             case displayName = "display_name"
             case photoID = "photo_id"
@@ -79,9 +81,20 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let paymentStatus: PaymentStatus?
         /// Open requests; host only.
         let requestCount: Int?
+        /// Host only: attendance can be marked now (seven days after the end).
+        let attendanceOpen: Bool?
+        /// The viewer's own mark from the organizer; nil while unknown.
+        let attendance: AttendanceStatus?
+        let feedback: MyEventCard.Feedback?
+        /// Someone blocked (either way) is accepted here; they stay, but are hidden from the viewer.
+        var blockedMemberPresent: Bool?
+
+        var isHost: Bool { requestCount != nil }
 
         enum CodingKeys: String, CodingKey {
-            case action
+            case action, attendance, feedback
+            case blockedMemberPresent = "blocked_member_present"
+            case attendanceOpen = "attendance_open"
             case membershipStatus = "membership_status"
             case paymentStatus = "payment_status"
             case requestCount = "request_count"

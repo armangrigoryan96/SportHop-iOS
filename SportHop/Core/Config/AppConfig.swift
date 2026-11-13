@@ -2,7 +2,7 @@ import Foundation
 
 /// Response of `GET /v1/config`: enabled cities, sports, supported UI languages
 /// and server feature flags. Contract example: docs/api/v1-config.example.json.
-struct AppConfig: Decodable, Equatable, Sendable {
+struct AppConfig: Codable, Equatable, Sendable {
     let cities: [City]
     let sports: [Sport]
     let supportedUiLanguages: [String]
@@ -39,13 +39,13 @@ struct AppConfig: Decodable, Equatable, Sendable {
     }
 }
 
-struct LegalDocument: Decodable, Equatable, Sendable {
+struct LegalDocument: Codable, Equatable, Sendable {
     let version: String
     let url: URL
 }
 
-struct City: Decodable, Equatable, Identifiable, Sendable {
-    struct Location: Decodable, Equatable, Sendable {
+struct City: Codable, Equatable, Identifiable, Sendable {
+    struct Location: Codable, Equatable, Sendable {
         let lat: Double
         let lng: Double
     }
@@ -71,13 +71,13 @@ struct City: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
-struct Sport: Decodable, Equatable, Identifiable, Sendable {
+struct Sport: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let names: LocalizedNames
 }
 
 /// Display names keyed by UI language code, with English fallback.
-struct LocalizedNames: Decodable, Equatable, Sendable {
+struct LocalizedNames: Codable, Equatable, Sendable {
     let values: [String: String]
 
     init(_ values: [String: String]) {
@@ -86,6 +86,11 @@ struct LocalizedNames: Decodable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         values = try decoder.singleValueContainer().decode([String: String].self)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(values)
     }
 
     func name(for locale: Locale) -> String {
