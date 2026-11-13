@@ -1227,6 +1227,16 @@
         }
       }
     },
+    "Couldn't find your location. Place the pin by hand.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось определить ваше местоположение. Поставьте точку вручную."
+          }
+        }
+      }
+    },
     "Couldn't get your location. Showing the whole city.": {
       "localizations": {
         "ru": {
@@ -2691,6 +2701,16 @@
         }
       }
     },
+    "Location is off for SportHop. Turn it on in Settings or place the pin by hand.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ к геопозиции для SportHop выключен. Включите его в Настройках или поставьте точку вручную."
+          }
+        }
+      }
+    },
     "Location is off, so results cover the whole city. You can allow it in Settings.": {
       "localizations": {
         "ru": {
@@ -2707,6 +2727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зафиксировано, потому что кто-то уже присоединился. Чтобы изменить, отмените событие и создайте новое."
+          }
+        }
+      }
+    },
+    "Looks like a public place. Turn this on if that's right.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Похоже на общественное место. Включите, если это так."
           }
         }
       }
@@ -2772,12 +2802,12 @@
         }
       }
     },
-    "Map. Move it so the pin is on the place.": {
+    "Map. Tap or move it to place the pin.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Карта. Сдвиньте её, чтобы точка оказалась на месте."
+            "value": "Карта. Нажмите на неё или сдвиньте, чтобы поставить точку."
           }
         }
       }
@@ -2921,16 +2951,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ещё"
-          }
-        }
-      }
-    },
-    "Move the map so the pin is on the place.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сдвиньте карту, чтобы точка оказалась на месте."
           }
         }
       }
@@ -4882,6 +4902,16 @@
         }
       }
     },
+    "Tap the map or move it to place the pin.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите на карту или сдвиньте её, чтобы поставить точку."
+          }
+        }
+      }
+    },
     "Telegram or WhatsApp group link (optional)": {
       "localizations": {
         "ru": {
@@ -5934,6 +5964,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Использовать другой email"
+          }
+        }
+      }
+    },
+    "Use my location": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моё местоположение"
           }
         }
       }

@@ -57,7 +57,7 @@
 		<string>ru</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Find games near you. Your location is used only for that search and isn't shared.</string>
+	<string>Find games near you and place a pin where you are. Your location is used only for that and isn't shared.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for SportHop.</string>
 	<key>NSAppTransportSecurity</key>

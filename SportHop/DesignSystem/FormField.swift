@@ -18,6 +18,8 @@ struct FormField: View {
     var limit: CharacterLimit?
     var error: LocalizedStringKey?
     var multiline = false
+    /// Shows a small spinner inside the field while its value is being looked up.
+    var isLoading = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
@@ -26,12 +28,17 @@ struct FormField: View {
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .accessibilityHidden(true)
 
-            Group {
+            HStack(spacing: Theme.Spacing.small) {
                 if multiline {
                     TextField(label, text: $text, axis: .vertical)
                         .lineLimit(3...8)
                 } else {
                     TextField(label, text: $text)
+                }
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text("Loading"))
                 }
             }
             .font(Theme.Fonts.body)
