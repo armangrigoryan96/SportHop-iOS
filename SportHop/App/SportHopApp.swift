@@ -21,6 +21,7 @@ struct SportHopApp: App {
     private let chatRealtime: ChatRealtime
     private let notificationService: NotificationService
     private let safetyService: SafetyService
+    private let peopleService: PeopleService
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
 
@@ -36,6 +37,7 @@ struct SportHopApp: App {
         myEventsService = environment.makeMyEventsService(auth: auth)
         chatService = environment.makeChatService(auth: auth)
         safetyService = environment.makeSafetyService(auth: auth)
+        peopleService = environment.makePeopleService(auth: auth)
         let chatRealtime = environment.makeChatRealtime(auth: auth)
         self.chatRealtime = chatRealtime
         // Closes chat subscriptions while the session is still valid.
@@ -76,6 +78,7 @@ struct SportHopApp: App {
                 .environment(\.chatService, chatService)
                 .environment(\.chatRealtime, chatRealtime)
                 .environment(\.safetyService, safetyService)
+                .environment(\.peopleService, peopleService)
                 .environment(\.locale, language.locale())
                 .onOpenURL { url in
                     if let link = DeepLink(url: url) {

@@ -70,7 +70,7 @@ struct MyEventStatusBadge: View {
     var body: some View {
         Label(Self.text(card), systemImage: Self.symbol(card))
             .font(Theme.Fonts.caption.weight(.semibold))
-            .foregroundStyle(card.phase == .cancelled ? Color.red : Theme.Colors.primary)
+            .foregroundStyle(card.phase == .cancelled ? Theme.Colors.error : Theme.Colors.primary)
     }
 
     static func text(_ card: MyEventCard) -> LocalizedStringKey {

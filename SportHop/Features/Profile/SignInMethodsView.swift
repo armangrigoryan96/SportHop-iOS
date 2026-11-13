@@ -23,7 +23,7 @@ struct SignInMethodsView: View {
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle")
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Theme.Colors.error)
             }
         }
         .disabled(isWorking)

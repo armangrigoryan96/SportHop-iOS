@@ -18,6 +18,8 @@ struct OnboardingPatch: Encodable, Equatable, Sendable {
     var countriesPlayed: [String]?
     var showCountriesPlayed: Bool?
     var skipSteps: [String]?
+    /// Profile edit only: sport ID → level, or null to clear it.
+    var skillLevels: [String: SkillLevel?]?
 
     enum CodingKeys: String, CodingKey {
         case about, sports, languages, neighborhood
@@ -31,6 +33,7 @@ struct OnboardingPatch: Encodable, Equatable, Sendable {
         case countriesPlayed = "countries_played"
         case showCountriesPlayed = "show_countries_played"
         case skipSteps = "skip_steps"
+        case skillLevels = "skill_levels"
     }
 
     /// Age gate plus acceptance of the current legal document versions.

@@ -124,7 +124,7 @@ private struct MemberProfileContent: View {
                     section("Sports") {
                         FlowLayout {
                             ForEach(profile.sports, id: \.self) { id in
-                                TagLabel(verbatim: configStore.config?.sports.first { $0.id == id }?.names.name(for: locale) ?? id)
+                                TagLabel(verbatim: sportLabel(id))
                             }
                         }
                     }
@@ -154,6 +154,12 @@ private struct MemberProfileContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.Spacing.medium)
         }
+    }
+
+    private func sportLabel(_ id: String) -> String {
+        let name = configStore.config?.sports.first { $0.id == id }?.names.name(for: locale) ?? id
+        guard let level = profile.skillLevels?[id].flatMap(SkillLevel.init(rawValue:)) else { return name }
+        return "\(name) · \(level.localized(locale))"
     }
 
     private var place: String? {

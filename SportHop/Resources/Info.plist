@@ -51,13 +51,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>googlegmail</string>
+	</array>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
 		<string>ru</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Find games near you. Your location is used only for that search and isn't shared.</string>
+	<string>Find games near you and place a pin where you are. Your location is used only for that and isn't shared.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for SportHop.</string>
 	<key>NSAppTransportSecurity</key>
@@ -75,13 +79,13 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string>Cream</string>
+		<string>Background</string>
 	</dict>
-	<key>UIUserInterfaceStyle</key>
-	<string>Light</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>UIRequiresFullScreen</key>
+	<true/>
 </dict>
 </plist>

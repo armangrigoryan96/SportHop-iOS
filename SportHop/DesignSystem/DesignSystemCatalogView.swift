@@ -17,12 +17,15 @@ struct DesignSystemCatalogView: View {
                     .foregroundStyle(Theme.Colors.textPrimary)
 
                 section("Colors") {
-                    HStack(spacing: Theme.Spacing.small) {
+                    FlowLayout(spacing: Theme.Spacing.small) {
                         swatch(Theme.Colors.background)
+                        swatch(Theme.Colors.surface)
                         swatch(Theme.Colors.primary)
                         swatch(Theme.Colors.secondary)
                         swatch(Theme.Colors.textPrimary)
                         swatch(Theme.Colors.textMuted)
+                        swatch(Theme.Colors.error)
+                        swatch(Theme.Colors.success)
                     }
                 }
 

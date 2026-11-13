@@ -18,6 +18,8 @@ struct FormField: View {
     var limit: CharacterLimit?
     var error: LocalizedStringKey?
     var multiline = false
+    /// Shows a small spinner inside the field while its value is being looked up.
+    var isLoading = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
@@ -26,12 +28,17 @@ struct FormField: View {
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .accessibilityHidden(true)
 
-            Group {
+            HStack(spacing: Theme.Spacing.small) {
                 if multiline {
                     TextField(label, text: $text, axis: .vertical)
                         .lineLimit(3...8)
                 } else {
                     TextField(label, text: $text)
+                }
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text("Loading"))
                 }
             }
             .font(Theme.Fonts.body)
@@ -40,23 +47,23 @@ struct FormField: View {
             .frame(minHeight: Theme.minTapTarget)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(Color.white)
+                    .fill(Theme.Colors.surface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .strokeBorder(error == nil ? Theme.Colors.border : Color.red, lineWidth: error == nil ? 1 : 2)
+                    .strokeBorder(error == nil ? Theme.Colors.border : Theme.Colors.error, lineWidth: error == nil ? 1 : 2)
             )
             .accessibilityHint(limit.map { Text("Up to \($0.max) characters") } ?? Text(""))
 
             HStack(alignment: .firstTextBaseline) {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
                 Spacer(minLength: 0)
                 if let limit {
                     Text(verbatim: "\(text.count)/\(limit.max)")
-                        .foregroundStyle(limit.remaining(for: text) < 0 ? Color.red : Theme.Colors.textMuted)
+                        .foregroundStyle(limit.remaining(for: text) < 0 ? Theme.Colors.error : Theme.Colors.textMuted)
                         .monospacedDigit()
                         .accessibilityLabel(Text("\(limit.remaining(for: text)) characters left"))
                 }

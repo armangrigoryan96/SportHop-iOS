@@ -69,7 +69,7 @@ struct ProfileBasicsStep: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
 
                 Button("Continue") { Task { await save() } }
@@ -92,7 +92,7 @@ struct ProfileBasicsStep: View {
         if let message = AuthMessages.fieldMessage(fieldErrors[field]) {
             Label(message, systemImage: "exclamationmark.circle")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Color.red)
+                .foregroundStyle(Theme.Colors.error)
         }
     }
 
@@ -154,7 +154,7 @@ struct PhotosStep: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
 
                 Button("Skip for now") { Task { await skip() } }
@@ -217,7 +217,7 @@ struct AboutStep: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
 
                 VStack(spacing: Theme.Spacing.small) {

@@ -57,6 +57,7 @@ struct InboxItem: Codable, Equatable, Identifiable, Sendable {
         case "chat_activity": "New messages in your event"
         case "reminder_24h": "Starts in 24 hours"
         case "reminder_2h": "Starts in 2 hours"
+        case "event_invite": "You're invited to a game"
         default: "Event update"
         }
     }
@@ -70,6 +71,7 @@ struct InboxItem: Codable, Equatable, Identifiable, Sendable {
         case "payment_updated", "payment_reported": "creditcard"
         case "chat_activity": "bubble.left"
         case "reminder_24h", "reminder_2h": "alarm"
+        case "event_invite": "envelope"
         default: "calendar"
         }
     }

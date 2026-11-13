@@ -313,7 +313,7 @@ private struct ConversationContent: View {
                 if draft.count > 1800 {
                     Text(verbatim: "\(draft.count)/2000")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(draft.count > 2000 ? Color.red : Theme.Colors.textMuted)
+                        .foregroundStyle(draft.count > 2000 ? Theme.Colors.error : Theme.Colors.textMuted)
                 }
             }
         }

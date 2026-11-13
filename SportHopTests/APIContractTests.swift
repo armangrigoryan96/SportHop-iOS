@@ -24,6 +24,21 @@ struct APIContractTests {
         #expect(config.supportedUiLanguages == ["en", "ru"])
     }
 
+    @Test func supportEmailDecodesAndMailHasVersionAndUserID() throws {
+        let config = try exampleConfig()
+        #expect(config.supportEmail == "support@example.com")
+        let mail = SupportMail(email: "support@example.com", userID: "u-1", appVersion: "1.2", build: "34")
+        let components = try #require(mail.mailURL.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
+        #expect(components.scheme == "mailto")
+        #expect(components.path == "support@example.com")
+        let body = try #require(components.queryItems?.first { $0.name == "body" }?.value)
+        #expect(body.contains("App version: 1.2 (34)"))
+        #expect(body.contains("User ID: u-1"))
+        let gmail = try #require(mail.gmailURL.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
+        #expect(gmail.scheme == "googlegmail")
+        #expect(gmail.queryItems?.first { $0.name == "to" }?.value == "support@example.com")
+    }
+
     @Test func featureFlagNamesKeepSnakeCase() throws {
         let config = try exampleConfig()
         #expect(config.isEnabled("event_creation"))

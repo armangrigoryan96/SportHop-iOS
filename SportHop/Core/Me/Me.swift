@@ -47,6 +47,12 @@ struct Me: Decodable, Equatable, Sendable {
         var sports: [String]
         var languages: [String]
         var countriesPlayed: [String]
+        /// Sport ID → level; sports without a level are missing.
+        var skillLevels: [String: String]?
+
+        func skillLevel(for sportID: String) -> SkillLevel? {
+            skillLevels?[sportID].flatMap(SkillLevel.init(rawValue:))
+        }
 
         enum CodingKeys: String, CodingKey {
             case about, neighborhood, sports, languages
@@ -54,6 +60,7 @@ struct Me: Decodable, Equatable, Sendable {
             case homeCityID = "home_city_id"
             case showCountriesPlayed = "show_countries_played"
             case countriesPlayed = "countries_played"
+            case skillLevels = "skill_levels"
         }
     }
 
@@ -90,11 +97,13 @@ struct Me: Decodable, Equatable, Sendable {
     let participation: Participation
     /// Name from Google/Apple to prefill the display name; nil once a name is set.
     let suggestedDisplayName: String?
+    /// Whether and where the member is listed in People (off by default).
+    var people: PeopleSetting?
 
     var isOnboardingFinished: Bool { onboarding.nextStep == .done }
 
     enum CodingKeys: String, CodingKey {
-        case id, onboarding, profile, photos, participation
+        case id, onboarding, profile, photos, participation, people
         case accountState = "account_state"
         case suggestedDisplayName = "suggested_display_name"
     }

@@ -3,13 +3,18 @@ import SwiftUI
 /// Design tokens from the developer handoff (developer-handoff-v1.md, "Design and screen inventory").
 enum Theme {
     enum Colors {
-        static let background = Color("Cream")
-        static let primary = Color("Forest")
-        static let secondary = Color("Sage")
+        static let background = Color("Background")
+        static let primary = Color("BrandPrimary")
+        static let secondary = Color("BrandSecondary")
+        /// Fill of text fields and other raised controls.
+        static let surface = Color("Surface")
         static let textPrimary = Color("TextPrimary")
         static let textMuted = Color("TextMuted")
-        static let onPrimary = Color.white
+        /// White in light mode, dark navy in dark mode, where the primary blue is lighter.
+        static let onPrimary = Color("OnPrimary")
         static let border = Color("TextMuted").opacity(0.2)
+        static let error = Color("Error")
+        static let success = Color("Success")
     }
 
     /// 8-point spacing grid.

@@ -121,12 +121,13 @@ final class EventAnnotation: NSObject, MKAnnotation {
     }
 }
 
-/// Forest-green pin with the sport's symbol, as in the Discover reference.
+/// Primary-blue pin with the sport's symbol, as in the Discover reference.
 final class EventMarkerView: MKMarkerAnnotationView {
     override var annotation: MKAnnotation? {
         didSet {
             clusteringIdentifier = "event"
             markerTintColor = UIColor(Theme.Colors.primary)
+            glyphTintColor = UIColor(Theme.Colors.onPrimary)
             titleVisibility = .hidden
             if let event = annotation as? EventAnnotation {
                 glyphImage = UIImage(systemName: SportSymbol.name(for: event.sportID))
@@ -139,6 +140,7 @@ final class EventClusterView: MKMarkerAnnotationView {
     override var annotation: MKAnnotation? {
         didSet {
             markerTintColor = UIColor(Theme.Colors.primary)
+            glyphTintColor = UIColor(Theme.Colors.onPrimary)
             titleVisibility = .hidden
             subtitleVisibility = .hidden
             displayPriority = .defaultHigh

@@ -34,6 +34,12 @@ struct AvatarStack: View {
         Group {
             if let image = avatar.image {
                 image.resizable().scaledToFill()
+            } else if avatar.initials.isEmpty {
+                Image(systemName: "person.fill")
+                    .font(.system(size: size * 0.45))
+                    .foregroundStyle(Theme.Colors.primary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.Colors.secondary)
             } else {
                 Text(avatar.initials)
                     .font(.system(size: size * 0.38, weight: .semibold))

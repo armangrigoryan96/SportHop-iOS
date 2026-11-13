@@ -18,7 +18,16 @@ struct AppEnvironment: Equatable {
     /// Requires the Sign in with Apple entitlement (paid Apple Developer team).
     var isAppleSignInEnabled = false
 
-    static let current = AppEnvironment(infoDictionary: Bundle.main.infoDictionary ?? [:])
+    static let current: AppEnvironment = {
+        let configured = AppEnvironment(infoDictionary: Bundle.main.infoDictionary ?? [:])
+        #if DEBUG
+        // UI tests pass `-mockBackend YES` to sign in with the built-in mock, not a real project.
+        if UserDefaults.standard.bool(forKey: "mockBackend") {
+            return AppEnvironment(name: configured.name, apiBaseURL: nil)
+        }
+        #endif
+        return configured
+    }()
 
     init(name: Name, apiBaseURL: URL?) {
         self.name = name

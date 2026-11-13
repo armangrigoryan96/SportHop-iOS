@@ -7,8 +7,13 @@ struct DiscoverView: View {
     @Environment(AuthSession.self) private var session
     @Environment(Analytics.self) private var analytics
     @Environment(\.eventService) private var eventService
+    @Environment(\.peopleService) private var peopleService
     @Environment(\.locale) private var locale
     @State private var model: DiscoverModel?
+    @State private var peopleModel: PeopleModel?
+    @State private var section: DiscoverSection = .events
+    @State private var openedPersonID: String?
+    @State private var invitedPerson: PersonSummary?
     @State private var isCreatingEvent = false
     @State private var isShowingFilters = false
     @State private var openedEventID: String?
@@ -16,9 +21,10 @@ struct DiscoverView: View {
 
     var body: some View {
         Group {
-            if let model {
-                DiscoverContent(model: model, config: configStore.config, openEvent: openEvent, createEvent: createEvent,
-                                showFilters: { isShowingFilters = true })
+            if let model, let peopleModel {
+                DiscoverContent(model: model, peopleModel: peopleModel, section: $section, config: configStore.config,
+                                openEvent: openEvent, createEvent: createEvent, showFilters: { isShowingFilters = true },
+                                openPerson: openPerson, invitePerson: { invitedPerson = $0 })
             } else {
                 Theme.Colors.background
             }
@@ -58,22 +64,53 @@ struct DiscoverView: View {
         .navigationDestination(isPresented: $isShowingInbox) {
             InboxView()
         }
+        .navigationDestination(item: $openedPersonID) { id in
+            MemberProfileView(userID: id)
+        }
+        .sheet(item: $invitedPerson) { person in
+            NavigationStack { InviteToEventView(person: person) }
+        }
         .task {
             if model == nil {
-                model = DiscoverModel(service: eventService, location: DeviceLocationProvider())
+                let discover = DiscoverModel(service: eventService, location: DeviceLocationProvider())
+                model = discover
+                peopleModel = PeopleModel(service: peopleService, cityID: discover.cityID)
+                discover.useHomeCity(session.me?.profile.homeCityID)
             }
             await model?.loadIfNeeded()
+        }
+        .onChange(of: session.me?.profile.homeCityID) { _, id in
+            model?.useHomeCity(id)
+        }
+        .onChange(of: model?.cityID) { _, id in
+            guard let id else { return }
+            peopleModel?.setCity(id)
+            if section == .people, session.isSignedIn { trackPeopleViewed() }
+        }
+        .onChange(of: section) { _, section in
+            guard section == .people, session.isSignedIn else { return }
+            trackPeopleViewed()
+            Task { await peopleModel?.loadIfNeeded() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .peopleSettingChanged)) { _ in
+            Task { await peopleModel?.reload() }
         }
         .onChange(of: configStore.config?.browsableCities) { _, cities in
             model?.validateCity(in: cities ?? [])
         }
         // Avatars and rosters depend on being signed in.
         .onChange(of: session.isSignedIn) { _, _ in
-            Task { await model?.reload() }
+            Task {
+                await model?.reload()
+                if section == .people { await peopleModel?.reload() }
+            }
         }
         // A blocked host's events leave the list; an unblocked host's come back.
         .onReceive(NotificationCenter.default.publisher(for: .blocksChanged)) { _ in
-            Task { await model?.reload() }
+            Task {
+                await model?.reload()
+                await peopleModel?.reload()
+            }
         }
     }
 
@@ -87,15 +124,32 @@ struct DiscoverView: View {
     private func openEvent(_ id: String) {
         openedEventID = id
     }
+
+    private func openPerson(_ person: PersonSummary) {
+        analytics.track(.peopleProfileOpened, cityID: model?.cityID)
+        openedPersonID = person.id
+    }
+
+    private func trackPeopleViewed() {
+        analytics.track(.peopleListViewed, cityID: model?.cityID)
+    }
+}
+
+enum DiscoverSection: Hashable {
+    case events, people
 }
 
 /// Everything below the toolbar. Split out so it observes the model directly.
 private struct DiscoverContent: View {
     @Bindable var model: DiscoverModel
+    let peopleModel: PeopleModel
+    @Binding var section: DiscoverSection
     let config: AppConfig?
     let openEvent: (String) -> Void
     let createEvent: () -> Void
     let showFilters: () -> Void
+    let openPerson: (PersonSummary) -> Void
+    let invitePerson: (PersonSummary) -> Void
     @Environment(AuthSession.self) private var session
     @Environment(\.locale) private var locale
     @State private var mapFailed = false
@@ -109,27 +163,50 @@ private struct DiscoverContent: View {
                     CityMenu(cities: cities, selectedID: model.cityID, onSelect: model.selectCity)
                 }
 
-                Text("Find your next game")
-                    .font(Theme.Fonts.display)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-
-                filterBar
-                areaNotices
-
-                Picker("View", selection: $model.mode) {
-                    Text("Map").tag(DiscoverModel.Mode.map)
-                    Text("List").tag(DiscoverModel.Mode.list)
+                Picker("Section", selection: $section) {
+                    Text("Events").tag(DiscoverSection.events)
+                    Text("People").tag(DiscoverSection.people)
                 }
                 .pickerStyle(.segmented)
 
-                switch model.mode {
-                case .map: mapSection
-                case .list: listSection
+                switch section {
+                case .events: eventsSection
+                case .people:
+                    Text("Who's in town")
+                        .font(Theme.Fonts.display)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                    PeopleSection(model: peopleModel, config: config, openPerson: openPerson, invite: invitePerson)
                 }
             }
             .padding(Theme.Spacing.medium)
         }
-        .refreshable { await model.reload() }
+        .refreshable {
+            switch section {
+            case .events: await model.reload()
+            case .people: await peopleModel.reload()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var eventsSection: some View {
+        Text("Find your next game")
+            .font(Theme.Fonts.display)
+            .foregroundStyle(Theme.Colors.textPrimary)
+
+        filterBar
+        AreaNotices(model: model)
+
+        Picker("View", selection: $model.mode) {
+            Text("Map").tag(DiscoverModel.Mode.map)
+            Text("List").tag(DiscoverModel.Mode.list)
+        }
+        .pickerStyle(.segmented)
+
+        switch model.mode {
+        case .map: mapSection
+        case .list: listSection
+        }
     }
 
     // MARK: - Filters
@@ -163,37 +240,6 @@ private struct DiscoverContent: View {
         }
         // Let chips scroll under the screen edge instead of clipping at the content padding.
         .scrollClipDisabled()
-    }
-
-    @ViewBuilder
-    private var areaNotices: some View {
-        if let notice = model.locationNotice {
-            Label(notice, systemImage: "location.slash")
-                .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textMuted)
-        }
-        if model.isNearSearch, let radius = model.filters.radiusKm {
-            areaChip(Text("Within \(radius) km of you"))
-        } else if model.isAreaSearch {
-            areaChip(Text("In the map area"))
-        }
-    }
-
-    private func areaChip(_ title: Text) -> some View {
-        Button(action: model.clearArea) {
-            HStack(spacing: Theme.Spacing.small) {
-                title
-                Image(systemName: "xmark.circle.fill")
-                    .accessibilityHidden(true)
-            }
-            .font(Theme.Fonts.caption.weight(.medium))
-            .foregroundStyle(Theme.Colors.textPrimary)
-            .padding(.horizontal, Theme.Spacing.medium)
-            .frame(minHeight: Theme.minTapTarget)
-            .background(Theme.Colors.secondary, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text("Shows the whole city again"))
     }
 
     // MARK: - Map
@@ -303,7 +349,7 @@ private struct DiscoverContent: View {
     private func card(for event: EventSummary) -> some View {
         EventCard(model: cardModel(for: event)) { openEvent(event.id) }
             .task(id: event.id) {
-                for id in event.avatars ?? [] { await session.photos.load(id) }
+                await session.photos.loadThumbnails((event.avatars ?? []).compactMap(\.photoID))
             }
     }
 
@@ -318,7 +364,12 @@ private struct DiscoverContent: View {
             isBeginnerFriendly: event.beginnerFriendly,
             price: event.price,
             showsMembers: event.avatars != nil,
-            avatars: (event.avatars ?? []).map { AvatarItem(id: $0, initials: "", image: session.photos.images[$0].map(Image.init)) },
+            avatars: (event.avatars ?? []).enumerated().map { index, avatar in
+                AvatarItem(
+                    id: avatar.photoID ?? "\(index)",
+                    initials: avatar.initial ?? "",
+                    image: avatar.photoID.flatMap { session.photos.image($0, .thumbnail) }.map(Image.init))
+            },
             participantCount: event.participantCount,
             spotsLeft: event.spotsLeft
         )

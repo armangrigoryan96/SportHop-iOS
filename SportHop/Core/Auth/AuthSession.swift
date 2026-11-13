@@ -130,6 +130,10 @@ final class AuthSession {
         try await applyMe { try await self.meService.updateProfile(patch) }
     }
 
+    func updatePeople(_ setting: PeopleSetting) async throws {
+        try await applyMe { try await self.meService.updatePeople(setting) }
+    }
+
     /// `jpeg` must come from `PhotoEncoder`.
     func uploadPhoto(_ jpeg: Data, slot: Int) async throws {
         try await applyMe { try await self.meService.uploadPhoto(jpeg, slot: slot) }

@@ -35,7 +35,7 @@ struct NotificationSettingsView: View {
                     Text("Send me")
                 } footer: {
                     if saveFailed {
-                        Text("Not saved. Check your connection.").foregroundStyle(Color.red)
+                        Text("Not saved. Check your connection.").foregroundStyle(Theme.Colors.error)
                     } else {
                         Text("Reminders come 24 and 2 hours before the start. To silence one chat, mute it in the chat.")
                     }

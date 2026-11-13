@@ -32,7 +32,11 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       async download(key) { return files.get(key) ?? null; },
       async upload(key, bytes) { files.set(key, bytes); },
       async remove(keys) { removed.push(...keys); keys.forEach((k) => files.delete(k)); },
-      async signedUrl(key, seconds) { return `https://signed/${key}?ttl=${seconds}`; },
+      async signedUrl(key, seconds) {
+        if (key.endsWith(".thumb.jpg") && !files.has(key)) throw new Error("Object not found");
+        return `https://signed/${key}?ttl=${seconds}`;
+      },
+      async thumbnail(bytes) { return bytes.length ? new TextEncoder().encode("thumb") : null; },
     },
     adminOrigins: ["http://localhost:5180"],
   };
@@ -165,7 +169,7 @@ test("upload intent returns a one-time URL and never the storage key", async () 
   assert.equal(status, 200);
   assert.deepEqual(body.data, { upload_id: UPLOAD, slot: 1, upload_url: "https://upload/u1/a.jpg", content_type: "image/jpeg" });
   assert.equal(JSON.stringify(body).includes("storage"), false);
-  assert.deepEqual(removed, ["u1/old.jpg"]);
+  assert.deepEqual(removed, ["u1/old.jpg", "u1/old.thumb.jpg"]);
 });
 
 test("finalize strips metadata, then commits with the service role", async () => {
@@ -179,7 +183,8 @@ test("finalize strips metadata, then commits with the service role", async () =>
   const stored = files.get("u1/a.jpg")!;
   assert.equal(Buffer.from(stored).includes(Buffer.from("Exif")), false);
   assert.deepEqual(calls.at(-1), { fn: "photo_commit_upload", args: { p_upload_id: UPLOAD, p_owner_id: "u1" }, token: "service" });
-  assert.deepEqual(removed, ["u1/replaced.jpg"]);
+  assert.equal(new TextDecoder().decode(files.get("u1/a.thumb.jpg")), "thumb", "an avatar thumbnail is stored next to it");
+  assert.deepEqual(removed, ["u1/replaced.jpg", "u1/replaced.thumb.jpg"]);
 });
 
 test("finalize rejects a bad file, discards the upload and removes it", async () => {
@@ -192,7 +197,7 @@ test("finalize rejects a bad file, discards the upload and removes it", async ()
   assert.equal(body.error.code, "INVALID_IMAGE");
   assert.ok(calls.some((c) => c.fn === "photo_discard_upload"));
   assert.ok(!calls.some((c) => c.fn === "photo_commit_upload"));
-  assert.deepEqual(removed, ["u1/a.jpg"]);
+  assert.deepEqual(removed, ["u1/a.jpg", "u1/a.thumb.jpg"]);
 });
 
 test("finalize without an uploaded file answers 409", async () => {
@@ -210,6 +215,15 @@ test("photo view gives a signed URL valid for five minutes", async () => {
   assert.equal(body.data.expires_at, new Date(NOW.getTime() + 300_000).toISOString());
 });
 
+test("photo view with size=thumb gives the thumbnail, or the full photo when there is none", async () => {
+  const { backend, files } = fakeBackend({ api_photo_access: { data: { id: PHOTO }, storage: { key: "u2/p.jpg" } } });
+  const old = await send(backend, request("GET", `/v1/photos/${PHOTO}?size=thumb`, { token: "good" }));
+  assert.equal(old.body.data.url, "https://signed/u2/p.jpg?ttl=300");
+  files.set("u2/p.thumb.jpg", new Uint8Array([1]));
+  const thumb = await send(backend, request("GET", `/v1/photos/${PHOTO}?size=thumb`, { token: "good" }));
+  assert.equal(thumb.body.data.url, "https://signed/u2/p.thumb.jpg?ttl=300");
+});
+
 test("photo view hidden from others answers 404 without a URL", async () => {
   const { backend } = fakeBackend({ api_photo_access: { error: { status: 404, code: "NOT_FOUND", message: "Photo not found" } } });
   const { status, body } = await send(backend, request("GET", `/v1/photos/${PHOTO}`, { token: "good" }));
@@ -221,7 +235,7 @@ test("delete and reorder call the database and remove the deleted file", async (
   const { backend, calls, removed } = fakeBackend({ api_photo_delete: { data: {}, storage: { remove_keys: ["u1/p.jpg"] } } });
   assert.equal((await send(backend, request("DELETE", `/v1/me/photos/${PHOTO}`, { token: "good" }))).status, 200);
   assert.equal((await send(backend, request("PATCH", "/v1/me/photos/order", { token: "good", body: `{"photo_ids":["${PHOTO}"]}` }))).status, 200);
-  assert.deepEqual(removed, ["u1/p.jpg"]);
+  assert.deepEqual(removed, ["u1/p.jpg", "u1/p.thumb.jpg"]);
   assert.deepEqual(calls.at(-1), { fn: "api_photos_reorder", args: { p_photo_ids: [PHOTO] }, token: "good" });
 });
 
@@ -426,6 +440,32 @@ test("notification routes need a session and pass the body and cursor to the dat
   ]);
   const page = await send(backend, request("GET", "/v1/me/notifications", { token: "good" }));
   assert.deepEqual(page.body, { data: [], next_cursor: "abc", unread_count: 3 });
+});
+
+test("people routes need a session and pass filters, cursor and the invitee to the database", async () => {
+  const event = "11111111-2222-4333-8444-555555555555";
+  const user = "66666666-7777-4888-8999-000000000000";
+  const { backend, calls } = fakeBackend({ api_city_people: { data: [], next_cursor: "abc" } as RpcResult });
+  const routes: [string, string, string?][] = [
+    ["PUT", "/v1/me/people", '{"visible":true,"city_id":"tbilisi"}'],
+    ["GET", "/v1/cities/tbilisi/people?cursor=abc&sport_id=football&level=beginner&when=now"],
+    ["GET", "/v1/cities/tbilisi/people"],
+    ["POST", `/v1/events/${event}/invites`, `{"user_id":"${user}"}`],
+  ];
+  for (const [method, path, body] of routes) {
+    assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
+    assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_me_update_people", { payload: { visible: true, city_id: "tbilisi" } }],
+    ["api_city_people", { p_city_id: "tbilisi", p_cursor: "abc", p_sport_id: "football", p_level: "beginner", p_when: "now" }],
+    ["api_city_people", { p_city_id: "tbilisi", p_cursor: null, p_sport_id: null, p_level: null, p_when: null }],
+    ["api_event_invite", { p_event_id: event, p_user_id: user }],
+  ]);
+  const page = await send(backend, request("GET", "/v1/cities/tbilisi/people", { token: "good" }));
+  assert.deepEqual(page.body, { data: [], next_cursor: "abc" });
+  const bad = await send(backend, request("POST", `/v1/events/${event}/invites`, { token: "good", body: '{"user_id":"x"}' }));
+  assert.equal(bad.status, 400);
 });
 
 test("marking read rejects ids that are not UUIDs before the database", async () => {

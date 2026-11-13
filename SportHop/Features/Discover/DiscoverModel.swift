@@ -73,9 +73,19 @@ final class DiscoverModel {
         selectCity(cities.first { $0.id == Self.defaultCityID }?.id ?? cities[0].id)
     }
 
+    /// Until the member picks a city themselves, Discover follows their home city.
+    func useHomeCity(_ id: String?) {
+        guard let id, defaults.string(forKey: Self.cityKey) == nil, id != query.cityID else { return }
+        selectCity(id, remember: false)
+    }
+
     /// A new city resets the map area and the distance search, which belong to the old place.
     func selectCity(_ id: String) {
-        defaults.set(id, forKey: Self.cityKey)
+        selectCity(id, remember: true)
+    }
+
+    private func selectCity(_ id: String, remember: Bool) {
+        if remember { defaults.set(id, forKey: Self.cityKey) }
         var next = EventQuery(cityID: id, filters: query.filters)
         next.filters.radiusKm = nil
         pendingBounds = nil

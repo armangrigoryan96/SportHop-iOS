@@ -13,6 +13,7 @@ struct EditProfileView: View {
     @State private var homeCityID: String?
     @State private var neighborhood = ""
     @State private var sports: Set<String> = []
+    @State private var levels: [String: SkillLevel] = [:]
     @State private var languages: Set<String> = []
     @State private var about = ""
     @State private var countries: Set<String> = []
@@ -66,6 +67,8 @@ struct EditProfileView: View {
                     }
                 }
 
+                skillLevels
+
                 chips("Languages you speak", error: "languages") {
                     ForEach(SpokenLanguages.codes, id: \.self) { code in
                         SportChip(verbatim: SpokenLanguages.name(code, locale: locale), isSelected: languages.contains(code)) {
@@ -99,7 +102,7 @@ struct EditProfileView: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
             }
             .padding(Theme.Spacing.large)
@@ -123,6 +126,29 @@ struct EditProfileView: View {
         .task { if configStore.config == nil { await configStore.load() } }
     }
 
+    /// One level per chosen sport; optional, shown in People and on the profile.
+    @ViewBuilder
+    private var skillLevels: some View {
+        let chosen = (configStore.config?.sports ?? []).filter { sports.contains($0.id) }
+        if !chosen.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                Text("Your level").font(Theme.Fonts.headline)
+                ForEach(chosen) { sport in
+                    Picker(selection: Binding(get: { levels[sport.id] }, set: { levels[sport.id] = $0 })) {
+                        Text("Not set").tag(SkillLevel?.none)
+                        ForEach(SkillLevel.allCases, id: \.self) { level in
+                            Text(level.title).tag(Optional(level))
+                        }
+                    } label: {
+                        Text(verbatim: sport.names.name(for: locale))
+                    }
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
     private func chips<Content: View>(_ title: LocalizedStringKey, error field: String,
                                       @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
@@ -131,7 +157,7 @@ struct EditProfileView: View {
             if let message = AuthMessages.fieldMessage(fieldErrors[field]) {
                 Label(message, systemImage: "exclamationmark.circle")
                     .font(Theme.Fonts.caption)
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Theme.Colors.error)
             }
         }
     }
@@ -143,6 +169,9 @@ struct EditProfileView: View {
         homeCityID = me.profile.homeCityID
         neighborhood = me.profile.neighborhood ?? ""
         sports = Set(me.profile.sports)
+        levels = Dictionary(uniqueKeysWithValues: me.profile.sports.compactMap { id in
+            me.profile.skillLevel(for: id).map { (id, $0) }
+        })
         languages = Set(me.profile.languages)
         about = me.profile.about
         countries = Set(me.profile.countriesPlayed)
@@ -167,6 +196,7 @@ struct EditProfileView: View {
         patch.homeCityID = homeCityID
         patch.neighborhood = neighborhood.trimmingCharacters(in: .whitespaces)
         patch.sports = sports.sorted()
+        patch.skillLevels = Dictionary(uniqueKeysWithValues: sports.map { ($0, levels[$0]) })
         patch.languages = languages.sorted()
         patch.about = about.trimmingCharacters(in: .whitespacesAndNewlines)
         patch.countriesPlayed = countries.sorted()

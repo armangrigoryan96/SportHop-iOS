@@ -185,6 +185,8 @@ struct MemberProfile: Decodable, Equatable, Sendable {
     let homeCountry: String?
     let pronouns: String?
     let sports: [String]
+    /// Sport ID → level; missing for sports without one.
+    var skillLevels: [String: String]?
     let languages: [String]
     /// Self-reported, shown only when the member chose to.
     let countriesPlayed: [String]
@@ -198,6 +200,7 @@ struct MemberProfile: Decodable, Equatable, Sendable {
         case homeCountry = "home_country"
         case countriesPlayed = "countries_played"
         case isSelf = "is_self"
+        case skillLevels = "skill_levels"
     }
 }
 extension EventDetail: Identifiable {}

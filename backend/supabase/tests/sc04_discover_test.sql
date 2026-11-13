@@ -173,6 +173,19 @@ select pg_temp.check((select jsonb_array_length(i->'avatars') = 2
     from jsonb_array_elements(public.api_events_search('{"city": "tbilisi"}')->'data') i
     where i->>'id' = (select id::text from e where name = 'soon')),
   'members see the avatar stack of accepted members');
+select pg_temp.check((select i->'avatars'->0->>'initial' = 'H' and i->'avatars'->0->>'photo_id' is not null
+    from jsonb_array_elements(public.api_events_search('{"city": "tbilisi"}')->'data') i
+    where i->>'id' = (select id::text from e where name = 'soon')),
+  'each avatar carries the photo ID and the first initial, host first');
+reset role;
+update profile_photos set review_status = 'pending' where owner_id = (select id from t where name = 'member');
+select pg_temp.act_as((select id from t where name = 'viewer'));
+select pg_temp.check((select i->'avatars'->1 = '{"photo_id": null, "initial": "M"}'
+    from jsonb_array_elements(public.api_events_search('{"city": "tbilisi"}')->'data') i
+    where i->>'id' = (select id::text from e where name = 'soon')),
+  'a member without an approved photo shows as an initial only');
+reset role;
+update profile_photos set review_status = 'approved' where owner_id = (select id from t where name = 'member');
 select pg_temp.act_as((select id from t where name = 'blocked'));
 select pg_temp.check(pg_temp.search('{"city": "tbilisi"}') = '', 'a blocked host''s events are hidden from the blocker');
 

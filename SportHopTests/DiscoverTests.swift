@@ -108,6 +108,13 @@ struct EventSummaryDecodingTests {
         #expect(event.avatars == nil, "guest answers have no avatars")
         #expect(event.eventTimeZone.identifier == "Asia/Tbilisi")
     }
+
+    @Test func decodesMemberAvatars() throws {
+        let member = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with:
+            #""spots_left": 3, "avatars": [{"photo_id": "p1", "initial": "N"}, {"photo_id": null, "initial": "D"}]}"#)
+        let envelope = try APIClient.decoder.decode(APIEnvelope<[EventSummary]>.self, from: Data(member.utf8))
+        #expect(envelope.data.first?.avatars == [.init(photoID: "p1", initial: "N"), .init(photoID: nil, initial: "D")])
+    }
 }
 
 @MainActor
@@ -137,6 +144,15 @@ struct DiscoverModelTests {
         let reopened = DiscoverModel(service: RecordingEventService(), location: StubLocation(.failure(.denied)),
                                      defaults: fixture.defaults)
         #expect(reopened.cityID == "yerevan")
+    }
+
+    @Test func homeCityIsUsedUntilTheMemberPicksOne() async {
+        let fixture = makeFixture()
+        fixture.model.useHomeCity("yerevan")
+        #expect(fixture.model.cityID == "yerevan" && fixture.defaults.string(forKey: DiscoverModel.cityKey) == nil)
+        fixture.model.selectCity("tbilisi")
+        fixture.model.useHomeCity("yerevan")
+        #expect(fixture.model.cityID == "tbilisi")
     }
 
     @Test func switchingTabsKeepsFiltersAndQueriesMatch() async {

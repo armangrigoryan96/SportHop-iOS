@@ -23,6 +23,18 @@ from auth.users u where p.id = u.id and u.email like '%@demo.sporthop.test';
 insert into public.profile_sports select id, 'football' from auth.users where email like '%@demo.sporthop.test';
 insert into public.profile_languages select id, 'en' from auth.users where email like '%@demo.sporthop.test';
 
+-- People (ticket 14): Aram is in Yerevan now, Ani arrives in 5 days, Nino is in Tbilisi. A listed
+-- member needs an approved photo; these keys have no file, so the app shows initials.
+update public.profiles p set people_visible = true, people_city_id = p.home_city_id, people_listed_at = now(),
+  people_from = case when split_part(u.email, '@', 1) = 'ani' then current_date + 5 end,
+  people_until = case when split_part(u.email, '@', 1) = 'aram' then current_date + 14 end
+from auth.users u where p.id = u.id and u.email in ('aram@demo.sporthop.test', 'ani@demo.sporthop.test', 'nino@demo.sporthop.test');
+update public.profile_sports s set skill_level = 'intermediate'
+from auth.users u where s.user_id = u.id and u.email in ('aram@demo.sporthop.test', 'nino@demo.sporthop.test');
+insert into public.profile_photos (owner_id, storage_key, slot, review_status)
+select id, 'demo/' || split_part(email, '@', 1) || '.jpg', 1, 'approved' from auth.users
+where email in ('aram@demo.sporthop.test', 'ani@demo.sporthop.test', 'nino@demo.sporthop.test');
+
 -- host, sport, title, days ahead, hour (venue-local), capacity, beginner, price minor, languages,
 -- venue, address, lng, lat, waitlist, extra accepted members
 create temp table demo (host text, sport text, title text, days int, hour int, cap int, beginner boolean,

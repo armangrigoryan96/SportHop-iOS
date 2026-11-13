@@ -175,7 +175,7 @@ struct OutgoingRow: View {
                 if message.failed {
                     Label(error ?? "Not sent. Tap to try again or delete.", systemImage: "exclamationmark.circle")
                         .font(.caption2)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 } else {
                     Label("Sending…", systemImage: "clock")
                         .font(.caption2)

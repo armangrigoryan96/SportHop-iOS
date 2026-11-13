@@ -10,10 +10,10 @@ struct MemberAvatar: View {
     var body: some View {
         AvatarStack(avatars: [AvatarItem(
             id: photoID ?? name,
-            initials: String(name.prefix(1)),
-            image: photoID.flatMap { session.photos.images[$0] }.map(Image.init))], size: size)
+            initials: name.trimmingCharacters(in: .whitespaces).prefix(1).uppercased(),
+            image: photoID.flatMap { session.photos.image($0, .thumbnail) }.map(Image.init))], size: size)
             .task(id: photoID) {
-                if let photoID { await session.photos.load(photoID) }
+                if let photoID { await session.photos.load(photoID, .thumbnail) }
             }
     }
 }
