@@ -75,7 +75,7 @@ struct SignInView: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
 
                 #if DEBUG
@@ -195,7 +195,7 @@ struct EmailCodeView: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
             }
             .padding(Theme.Spacing.large)

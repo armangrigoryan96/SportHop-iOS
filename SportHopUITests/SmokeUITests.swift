@@ -30,9 +30,13 @@ final class SmokeUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(language: String, largestText: Bool) -> XCUIApplication {
+    private func launch(language: String, largestText: Bool, mockBackend: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-appLanguage", language]
+        // Test-user and email-code sign-in only exist with the built-in mock auth.
+        if mockBackend {
+            app.launchArguments += ["-mockBackend", "YES"]
+        }
         // Don't reopen a sign-in left pending by a previous test run.
         app.launchArguments += ["-\(pendingActionKey)", ""]
         if largestText {
@@ -63,7 +67,7 @@ final class SmokeUITests: XCTestCase {
     }
 
     func testGuestCreateEventAsksToSignInThenContinues() {
-        let app = launch(language: "en", largestText: false)
+        let app = launch(language: "en", largestText: false, mockBackend: true)
 
         app.buttons[english.createEvent].firstMatch.tap()
         let continueButton = app.buttons[english.continueAsTestUser]
@@ -86,7 +90,7 @@ final class SmokeUITests: XCTestCase {
     }
 
     func testEmailCodeSignInLeadsToAgeGate() {
-        let app = launch(language: "en", largestText: false)
+        let app = launch(language: "en", largestText: false, mockBackend: true)
 
         app.tabBars.buttons["Profile"].tap()
         app.buttons["Sign in"].firstMatch.tap()

@@ -26,7 +26,7 @@ struct DeleteAccountView: View {
                 if let message {
                     Label(message, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
                 if needsSignIn {
                     Button("Sign out to sign in again") { Task { await session.signOut() } }

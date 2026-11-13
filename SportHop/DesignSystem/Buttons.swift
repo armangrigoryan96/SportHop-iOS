@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Filled forest capsule, e.g. "Request to join", "View event".
+/// Filled primary-blue capsule, e.g. "Request to join", "View event".
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -16,7 +16,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Sage capsule with forest text, for less prominent actions.
+/// Light-blue capsule with primary-blue text, for less prominent actions.
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 

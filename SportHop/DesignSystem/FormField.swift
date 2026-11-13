@@ -47,23 +47,23 @@ struct FormField: View {
             .frame(minHeight: Theme.minTapTarget)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(Color.white)
+                    .fill(Theme.Colors.surface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .strokeBorder(error == nil ? Theme.Colors.border : Color.red, lineWidth: error == nil ? 1 : 2)
+                    .strokeBorder(error == nil ? Theme.Colors.border : Theme.Colors.error, lineWidth: error == nil ? 1 : 2)
             )
             .accessibilityHint(limit.map { Text("Up to \($0.max) characters") } ?? Text(""))
 
             HStack(alignment: .firstTextBaseline) {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
                 Spacer(minLength: 0)
                 if let limit {
                     Text(verbatim: "\(text.count)/\(limit.max)")
-                        .foregroundStyle(limit.remaining(for: text) < 0 ? Color.red : Theme.Colors.textMuted)
+                        .foregroundStyle(limit.remaining(for: text) < 0 ? Theme.Colors.error : Theme.Colors.textMuted)
                         .monospacedDigit()
                         .accessibilityLabel(Text("\(limit.remaining(for: text)) characters left"))
                 }

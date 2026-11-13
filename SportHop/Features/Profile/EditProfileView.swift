@@ -102,7 +102,7 @@ struct EditProfileView: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")
                         .font(Theme.Fonts.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
             }
             .padding(Theme.Spacing.large)
@@ -157,7 +157,7 @@ struct EditProfileView: View {
             if let message = AuthMessages.fieldMessage(fieldErrors[field]) {
                 Label(message, systemImage: "exclamationmark.circle")
                     .font(Theme.Fonts.caption)
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Theme.Colors.error)
             }
         }
     }

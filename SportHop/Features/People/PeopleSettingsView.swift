@@ -67,7 +67,7 @@ struct PeopleSettingsView: View {
             if let error {
                 Section {
                     Label(error, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Theme.Colors.error)
                 }
             }
         }

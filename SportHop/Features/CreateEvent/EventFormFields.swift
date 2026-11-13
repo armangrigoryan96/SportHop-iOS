@@ -155,9 +155,9 @@ struct EventFormFields: View {
                         .keyboardType(PriceFormatter.fractionDigits(for: currency) > 0 ? .decimalPad : .numberPad)
                         .padding(Theme.Spacing.small + Theme.Spacing.tiny)
                         .frame(minHeight: Theme.minTapTarget)
-                        .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Color.white))
+                        .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.Colors.surface))
                         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control)
-                            .strokeBorder(fieldErrors["price_minor"] == nil ? Theme.Colors.border : Color.red))
+                            .strokeBorder(fieldErrors["price_minor"] == nil ? Theme.Colors.border : Theme.Colors.error))
                         .disabled(locked)
                         .accessibilityLabel(Text("Cost per person"))
                     fieldErrorLabel("price_minor")
@@ -216,7 +216,7 @@ struct EventFormFields: View {
         if let text = fieldError(field) {
             Label(text, systemImage: "exclamationmark.circle")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Color.red)
+                .foregroundStyle(Theme.Colors.error)
         }
     }
 

@@ -51,7 +51,7 @@ struct ReportView: View {
                     if let message {
                         Label(message, systemImage: "exclamationmark.circle")
                             .font(Theme.Fonts.caption)
-                            .foregroundStyle(Color.red)
+                            .foregroundStyle(Theme.Colors.error)
                     }
                     Button {
                         Task { await send() }
