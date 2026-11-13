@@ -52,6 +52,7 @@
       "terms": {"version": "2026-11-05", "url": "https://sporthop.app/terms"},
       "privacy": {"version": "2026-11-05", "url": "https://sporthop.app/privacy"},
       "guidelines": {"version": "2026-11-05", "url": "https://sporthop.app/community-guidelines"}
-    }
+    },
+    "support_email": "support@example.com"
   }
 }

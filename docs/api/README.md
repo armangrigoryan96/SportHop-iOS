@@ -14,6 +14,8 @@ Example: [`v1-config.example.json`](v1-config.example.json)
 - `browsing_enabled` / `publishing_enabled` — per-city launch flags. Cities with
   `browsing_enabled: false` are hidden in the app. (Moscow activation is a separate release gate.)
 - `feature_flags` — server feature flags, `name → bool`. Unknown flags are ignored by the app.
+- `support_email` — address for Settings → Contact support (row `support_email` in
+  `app_settings`; change it there, no app release needed). May be null; the app then hides the row.
 - Never contains secrets.
 
 ## `POST /v1/analytics/events` — first-party funnel events (proposed)

@@ -9,6 +9,8 @@ struct AppConfig: Codable, Equatable, Sendable {
     let featureFlags: [String: Bool]
     /// Current terms, privacy policy and community guidelines (version + URL), keyed by kind.
     var legalDocuments: [String: LegalDocument] = [:]
+    /// Address the Settings "Contact support" row writes to.
+    var supportEmail: String?
 
     /// Cities the user can browse. Disabled cities stay hidden even if the server sends them.
     var browsableCities: [City] { cities.filter(\.browsingEnabled) }
@@ -27,6 +29,7 @@ struct AppConfig: Codable, Equatable, Sendable {
         case supportedUiLanguages = "supported_ui_languages"
         case featureFlags = "feature_flags"
         case legalDocuments = "legal_documents"
+        case supportEmail = "support_email"
     }
 
     init(from decoder: Decoder) throws {
@@ -36,6 +39,7 @@ struct AppConfig: Codable, Equatable, Sendable {
         supportedUiLanguages = try container.decode([String].self, forKey: .supportedUiLanguages)
         featureFlags = try container.decode([String: Bool].self, forKey: .featureFlags)
         legalDocuments = try container.decodeIfPresent([String: LegalDocument].self, forKey: .legalDocuments) ?? [:]
+        supportEmail = try container.decodeIfPresent(String.self, forKey: .supportEmail)
     }
 }
 

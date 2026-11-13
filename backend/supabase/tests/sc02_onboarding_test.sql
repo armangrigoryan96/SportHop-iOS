@@ -55,6 +55,8 @@ select pg_temp.expect_denied('select * from profiles', 'guest cannot read profil
 select pg_temp.expect_denied('select * from account_private', 'guest cannot read account_private');
 select pg_temp.expect_denied('select api_me()', 'guest cannot call api_me');
 select pg_temp.check((api_config() -> 'data' -> 'cities' -> 0 ->> 'id') = 'tbilisi', 'guest can read config');
+select pg_temp.check(api_config() -> 'data' ? 'support_email', 'config has support_email');
+select pg_temp.expect_denied('select * from app_settings', 'guest cannot read app_settings');
 reset role;
 
 select pg_temp.act_as((select id from t where name = 'adult'));

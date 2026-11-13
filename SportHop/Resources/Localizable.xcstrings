@@ -1095,6 +1095,17 @@
         }
       }
     },
+    "Contact support": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Написать в поддержку"
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "ru": {
@@ -2145,6 +2156,17 @@
         }
       }
     },
+    "Gmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail"
+          }
+        }
+      }
+    },
     "Going": {
       "localizations": {
         "ru": {
@@ -2737,6 +2759,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Похоже на общественное место. Включите, если это так."
+          }
+        }
+      }
+    },
+    "Mail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почта"
           }
         }
       }
