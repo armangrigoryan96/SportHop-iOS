@@ -8,23 +8,27 @@ struct DiscoverView: View {
     @Environment(Analytics.self) private var analytics
     @Environment(\.eventService) private var eventService
     @Environment(\.peopleService) private var peopleService
-    @Environment(\.locale) private var locale
     @State private var model: DiscoverModel?
     @State private var peopleModel: PeopleModel?
-    @State private var section: DiscoverSection = .events
+    @State private var isShowingPeople = false
     @State private var openedPersonID: String?
     @State private var invitedPerson: PersonSummary?
     @State private var isCreatingEvent = false
     @State private var isShowingFilters = false
     @State private var openedEventID: String?
     @State private var isShowingInbox = false
+    @State private var isShowingProfile = false
+
+    private var mainPhotoID: String? {
+        session.isSignedIn ? session.me?.photos.first { $0.slot == 1 }?.id : nil
+    }
 
     var body: some View {
         Group {
             if let model, let peopleModel {
-                DiscoverContent(model: model, peopleModel: peopleModel, section: $section, config: configStore.config,
+                DiscoverContent(model: model, peopleModel: peopleModel, config: configStore.config,
                                 openEvent: openEvent, createEvent: createEvent, showFilters: { isShowingFilters = true },
-                                openPerson: openPerson, invitePerson: { invitedPerson = $0 })
+                                showPeople: { isShowingPeople = true })
             } else {
                 Theme.Colors.background
             }
@@ -32,17 +36,38 @@ struct DiscoverView: View {
         .background(Theme.Colors.background)
         .navigationTitle("Discover")
         .navigationBarTitleDisplayMode(.inline)
+        // Header as in the nomadtable reference: own photo (opens Profile), logo, bell.
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { isShowingProfile = true } label: {
+                    MemberAvatar(photoID: mainPhotoID, name: session.me?.profile.displayName ?? "", size: 34)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Profile"))
+            }
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: Theme.Spacing.small) {
+                    Image("Logo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 26, height: 26)
+                        .foregroundStyle(Theme.Colors.primary)
+                    Text(verbatim: "SportHop")
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityLabel(Text("Discover"))
+            }
             if session.isSignedIn {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     InboxBellButton { isShowingInbox = true }
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: createEvent) {
-                    Label("Create event", systemImage: "plus")
-                }
-            }
+        }
+        .navigationDestination(isPresented: $isShowingProfile) {
+            ProfileView()
         }
         .sheet(isPresented: $isShowingFilters) {
             if let model {
@@ -64,6 +89,12 @@ struct DiscoverView: View {
         .navigationDestination(isPresented: $isShowingInbox) {
             InboxView()
         }
+        .navigationDestination(isPresented: $isShowingPeople) {
+            if let peopleModel {
+                CityPeopleView(model: peopleModel, config: configStore.config,
+                               openPerson: openPerson, invite: { invitedPerson = $0 })
+            }
+        }
         .navigationDestination(item: $openedPersonID) { id in
             MemberProfileView(userID: id)
         }
@@ -78,6 +109,8 @@ struct DiscoverView: View {
                 discover.useHomeCity(session.me?.profile.homeCityID)
             }
             await model?.loadIfNeeded()
+            // Faces for the "Who's in town" button.
+            if session.isSignedIn { await peopleModel?.loadIfNeeded() }
         }
         .onChange(of: session.me?.profile.homeCityID) { _, id in
             model?.useHomeCity(id)
@@ -85,12 +118,11 @@ struct DiscoverView: View {
         .onChange(of: model?.cityID) { _, id in
             guard let id else { return }
             peopleModel?.setCity(id)
-            if section == .people, session.isSignedIn { trackPeopleViewed() }
+            if isShowingPeople, session.isSignedIn { trackPeopleViewed() }
         }
-        .onChange(of: section) { _, section in
-            guard section == .people, session.isSignedIn else { return }
+        .onChange(of: isShowingPeople) { _, showing in
+            guard showing, session.isSignedIn else { return }
             trackPeopleViewed()
-            Task { await peopleModel?.loadIfNeeded() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .peopleSettingChanged)) { _ in
             Task { await peopleModel?.reload() }
@@ -99,10 +131,10 @@ struct DiscoverView: View {
             model?.validateCity(in: cities ?? [])
         }
         // Avatars and rosters depend on being signed in.
-        .onChange(of: session.isSignedIn) { _, _ in
+        .onChange(of: session.isSignedIn) { _, signedIn in
             Task {
                 await model?.reload()
-                if section == .people { await peopleModel?.reload() }
+                if signedIn { await peopleModel?.reload() }
             }
         }
         // A blocked host's events leave the list; an unblocked host's come back.
@@ -135,21 +167,38 @@ struct DiscoverView: View {
     }
 }
 
-enum DiscoverSection: Hashable {
-    case events, people
+/// People in the Discover city, opened from "Who's in town".
+private struct CityPeopleView: View {
+    let model: PeopleModel
+    let config: AppConfig?
+    let openPerson: (PersonSummary) -> Void
+    let invite: (PersonSummary) -> Void
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+                PeopleSection(model: model, config: config, openPerson: openPerson, invite: invite)
+            }
+            .padding(Theme.Spacing.medium)
+        }
+        .refreshable { await model.reload() }
+        .background(Theme.Colors.background)
+        .navigationTitle("Who's in town")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await model.loadIfNeeded() }
+    }
 }
 
-/// Everything below the toolbar. Split out so it observes the model directly.
+/// The map fills the screen with the controls on top of it, as in the nomadtable reference;
+/// the list is the same results full screen.
 private struct DiscoverContent: View {
     @Bindable var model: DiscoverModel
     let peopleModel: PeopleModel
-    @Binding var section: DiscoverSection
     let config: AppConfig?
     let openEvent: (String) -> Void
     let createEvent: () -> Void
     let showFilters: () -> Void
-    let openPerson: (PersonSummary) -> Void
-    let invitePerson: (PersonSummary) -> Void
+    let showPeople: () -> Void
     @Environment(AuthSession.self) private var session
     @Environment(\.locale) private var locale
     @State private var mapFailed = false
@@ -157,55 +206,69 @@ private struct DiscoverContent: View {
     private var city: City? { config?.cities.first { $0.id == model.cityID } }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-                if let cities = config?.browsableCities, !cities.isEmpty {
-                    CityMenu(cities: cities, selectedID: model.cityID, onSelect: model.selectCity)
-                }
-
-                Picker("Section", selection: $section) {
-                    Text("Events").tag(DiscoverSection.events)
-                    Text("People").tag(DiscoverSection.people)
-                }
-                .pickerStyle(.segmented)
-
-                switch section {
-                case .events: eventsSection
-                case .people:
-                    Text("Who's in town")
-                        .font(Theme.Fonts.display)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                    PeopleSection(model: peopleModel, config: config, openPerson: openPerson, invite: invitePerson)
-                }
-            }
-            .padding(Theme.Spacing.medium)
+        switch model.mode {
+        case .map: mapScreen
+        case .list: listScreen
         }
-        .refreshable {
-            switch section {
-            case .events: await model.reload()
-            case .people: await peopleModel.reload()
+    }
+
+    // MARK: - Top and bottom controls
+
+    private var topControls: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.small) {
+                    cityMenu
+                    Spacer(minLength: 0)
+                    PeoplePill(people: peopleModel.items, action: showPeople)
+                }
+                HStack(spacing: Theme.Spacing.small) {
+                    cityMenu
+                    Spacer(minLength: 0)
+                    PeoplePill(people: peopleModel.items, showsFaces: false, action: showPeople)
+                }
+                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                    cityMenu
+                    PeoplePill(people: peopleModel.items, showsFaces: false, action: showPeople)
+                }
             }
+            filterBar
+            AreaNotices(model: model)
         }
     }
 
     @ViewBuilder
-    private var eventsSection: some View {
-        Text("Find your next game")
-            .font(Theme.Fonts.display)
-            .foregroundStyle(Theme.Colors.textPrimary)
-
-        filterBar
-        AreaNotices(model: model)
-
-        Picker("View", selection: $model.mode) {
-            Text("Map").tag(DiscoverModel.Mode.map)
-            Text("List").tag(DiscoverModel.Mode.list)
+    private var cityMenu: some View {
+        if let cities = config?.browsableCities, !cities.isEmpty {
+            CityMenu(cities: cities, selectedID: model.cityID, onSelect: model.selectCity)
         }
-        .pickerStyle(.segmented)
+    }
 
-        switch model.mode {
-        case .map: mapSection
-        case .list: listSection
+    /// "List" / "Map" in the middle, "+" on the right.
+    private var bottomBar: some View {
+        ZStack {
+            Button {
+                model.mode = model.mode == .map ? .list : .map
+            } label: {
+                Group {
+                    if model.mode == .map {
+                        Label("List", systemImage: "list.bullet")
+                    } else {
+                        Label("Map", systemImage: "map")
+                    }
+                }
+                .font(Theme.Fonts.headline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .padding(.horizontal, Theme.Spacing.large)
+                .frame(minHeight: Theme.minTapTarget + Theme.Spacing.tiny)
+                .floatingCapsule()
+            }
+            .buttonStyle(.plain)
+
+            HStack {
+                Spacer()
+                FloatingCircleButton(title: "Create event", systemImage: "plus", isProminent: true, action: createEvent)
+            }
         }
     }
 
@@ -224,19 +287,23 @@ private struct DiscoverContent: View {
                     .foregroundStyle(model.filters.activeCount > 0 ? Theme.Colors.onPrimary : Theme.Colors.textPrimary)
                     .padding(.horizontal, Theme.Spacing.medium)
                     .frame(minHeight: Theme.minTapTarget)
-                    .background(model.filters.activeCount > 0 ? Theme.Colors.primary : Theme.Colors.secondary, in: Capsule())
+                    .background(model.filters.activeCount > 0 ? Theme.Colors.primary : Theme.Colors.background, in: Capsule())
+                    .shadow(color: Theme.floatingShadow, radius: 6, y: 2)
                 }
                 .buttonStyle(.plain)
 
                 SportChip(title: "All", isSelected: model.filters.sportIDs.isEmpty) {
                     model.selectSport(nil)
                 }
+                .floating()
                 ForEach(config?.sports ?? []) { sport in
                     SportChip(verbatim: sport.names.name(for: locale), isSelected: model.filters.sportIDs == [sport.id]) {
                         model.selectSport(sport.id)
                     }
+                    .floating()
                 }
             }
+            .padding(.vertical, Theme.Spacing.small)
         }
         // Let chips scroll under the screen edge instead of clipping at the content padding.
         .scrollClipDisabled()
@@ -244,41 +311,107 @@ private struct DiscoverContent: View {
 
     // MARK: - Map
 
-    @ViewBuilder
-    private var mapSection: some View {
-        if mapFailed {
-            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                Text("The map isn't available right now. The list shows the same games.")
-                    .font(Theme.Fonts.body)
-                    .foregroundStyle(Theme.Colors.textMuted)
-                Button("Show list") { model.mode = .list }
-                    .buttonStyle(.secondary)
+    private var mapScreen: some View {
+        ZStack {
+            if mapFailed {
+                Theme.Colors.background
+            } else {
+                map
             }
-            .card()
-        } else {
-            map
-        }
 
+            VStack(spacing: Theme.Spacing.small) {
+                topControls
+                mapNotices
+                Spacer(minLength: 0)
+                if mapFailed {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                        Text("The map isn't available right now. The list shows the same games.")
+                            .font(Theme.Fonts.body)
+                            .foregroundStyle(Theme.Colors.textMuted)
+                        Button("Show list") { model.mode = .list }
+                            .buttonStyle(.secondary)
+                    }
+                    .card()
+                    Spacer(minLength: 0)
+                } else {
+                    HStack {
+                        Spacer()
+                        FloatingCircleButton(title: "My location", systemImage: "location") {
+                            Task { await model.locateMe() }
+                        }
+                    }
+                }
+                mapCard
+                bottomBar
+            }
+            .padding(.horizontal, Theme.Spacing.medium)
+            .padding(.vertical, Theme.Spacing.small)
+        }
+    }
+
+    @ViewBuilder
+    private var mapNotices: some View {
+        if model.pendingBounds != nil {
+            Button("Search this area", systemImage: "arrow.clockwise", action: model.searchPendingArea)
+                .font(Theme.Fonts.headline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .padding(.horizontal, Theme.Spacing.medium)
+                .frame(minHeight: Theme.minTapTarget)
+                .floatingCapsule()
+        }
+        if model.mapPhase == .loading {
+            ProgressView()
+                .padding(Theme.Spacing.medium)
+                .floatingCapsule(Circle())
+        }
         if model.mapPhase == .failed {
             RetryBanner { Task { await model.reload() } }
+                .shadow(color: Theme.floatingShadow, radius: 6, y: 2)
         }
         if model.mapCapped {
             Label("Showing the first 200 games. Zoom in to see everything in this area.", systemImage: "info.circle")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textMuted)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .padding(.horizontal, Theme.Spacing.medium)
+                .padding(.vertical, Theme.Spacing.small)
+                .floatingCapsule(RoundedRectangle(cornerRadius: Theme.Radius.control))
         }
+    }
 
+    /// The tapped game, or why there is nothing to tap.
+    @ViewBuilder
+    private var mapCard: some View {
         if let event = model.selectedEvent {
             card(for: event)
-        } else if model.mapPhase == .loaded {
-            if model.mapItems.isEmpty {
-                NoResultsView(hasFilters: model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty || model.isAreaSearch,
-                              clear: clearAll, create: createEvent)
-            } else {
-                Text("Tap a pin to see the game.")
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textMuted)
+                .shadow(color: Theme.floatingShadow, radius: 8, y: 2)
+                .overlay(alignment: .topTrailing) {
+                    Button {
+                        model.selectedEventID = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Theme.Colors.textMuted)
+                            .frame(width: 30, height: 30)
+                            .background(Theme.Colors.secondary, in: Circle())
+                            .frame(width: Theme.minTapTarget, height: Theme.minTapTarget)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(Theme.Spacing.tiny)
+                    .accessibilityLabel(Text("Close"))
+                }
+        } else if model.mapPhase == .loaded && model.mapItems.isEmpty && !mapFailed {
+            // Compact, so the map stays visible.
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                Label("No games match your filters", systemImage: "sportscourt")
+                    .font(Theme.Fonts.headline)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                if hasFilters {
+                    Button("Clear filters", action: clearAll)
+                        .buttonStyle(.secondary)
+                }
             }
+            .card()
+            .shadow(color: Theme.floatingShadow, radius: 8, y: 2)
         }
     }
 
@@ -286,39 +419,52 @@ private struct DiscoverContent: View {
         EventMapView(
             events: model.mapItems,
             selectedID: model.selectedEventID,
+            avatars: pinAvatars,
             cityCenter: city.map { CLLocationCoordinate2D(latitude: $0.location.lat, longitude: $0.location.lng) }
                 ?? CLLocationCoordinate2D(latitude: 41.7151, longitude: 44.8271),
             recenterToken: model.recenterToken,
-            showsUserLocation: model.locationAuthorized,
+            userFocus: model.userFocus,
+            showsUserLocation: model.showsUserLocation,
             onSelect: { model.selectedEventID = $0 },
             onUserMovedMap: model.mapRegionChanged,
             onLoadFailure: { mapFailed = true }
         )
-        .frame(height: 360)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .overlay(alignment: .top) {
-            if model.pendingBounds != nil {
-                Button("Search this area", systemImage: "arrow.clockwise", action: model.searchPendingArea)
-                    .font(Theme.Fonts.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                    .padding(.horizontal, Theme.Spacing.medium)
-                    .frame(minHeight: Theme.minTapTarget)
-                    .background(Theme.Colors.background, in: Capsule())
-                    .shadow(radius: 4, y: 2)
-                    .padding(.top, Theme.Spacing.small)
-            }
-        }
-        .overlay {
-            if model.mapPhase == .loading {
-                ProgressView()
-                    .padding(Theme.Spacing.medium)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-            }
-        }
         .accessibilityLabel(Text("Map of games"))
+        .task(id: model.mapItems.map(\.id)) {
+            await session.photos.loadThumbnails(model.mapItems.compactMap { $0.avatars?.first?.photoID })
+        }
+    }
+
+    /// First member photo per game, once loaded. Guests get none from the server.
+    private var pinAvatars: [String: UIImage] {
+        var result: [String: UIImage] = [:]
+        for event in model.mapItems {
+            if let id = event.avatars?.first?.photoID, let image = session.photos.image(id, .thumbnail) {
+                result[event.id] = image
+            }
+        }
+        return result
     }
 
     // MARK: - List
+
+    private var listScreen: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+                topControls
+                listSection
+            }
+            .padding(Theme.Spacing.medium)
+            // Room for the floating buttons under the last card.
+            .padding(.bottom, Theme.minTapTarget * 2)
+        }
+        .refreshable { await model.reload() }
+        .overlay(alignment: .bottom) {
+            bottomBar
+                .padding(.horizontal, Theme.Spacing.medium)
+                .padding(.vertical, Theme.Spacing.small)
+        }
+    }
 
     @ViewBuilder
     private var listSection: some View {
@@ -331,8 +477,7 @@ private struct DiscoverContent: View {
         case .failed:
             RetryBanner { Task { await model.reload() } }
         case .loaded where model.listItems.isEmpty:
-            NoResultsView(hasFilters: model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty || model.isAreaSearch,
-                          clear: clearAll, create: createEvent)
+            NoResultsView(hasFilters: hasFilters, clear: clearAll, create: createEvent)
         case .loaded:
             ForEach(model.listItems) { event in
                 card(for: event)
@@ -345,6 +490,10 @@ private struct DiscoverContent: View {
     }
 
     // MARK: - Shared
+
+    private var hasFilters: Bool {
+        model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty || model.isAreaSearch
+    }
 
     private func card(for event: EventSummary) -> some View {
         EventCard(model: cardModel(for: event)) { openEvent(event.id) }

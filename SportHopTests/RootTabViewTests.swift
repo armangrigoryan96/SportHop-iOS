@@ -2,7 +2,7 @@
 import Testing
 
 struct RootTabViewTests {
-    @Test func appHasFourTabs() {
-        #expect(AppTab.allCases == [.discover, .myEvents, .chat, .profile])
+    @Test func appHasThreeTabs() {
+        #expect(AppTab.allCases == [.discover, .myEvents, .chat])
     }
 }

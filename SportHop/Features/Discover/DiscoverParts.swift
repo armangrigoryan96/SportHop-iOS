@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Toolbar city switcher ("📍 Tbilisi ⌄"). The choice is remembered.
+/// City switcher over the map ("📍 Tbilisi ⌄"). The choice is remembered.
 struct CityMenu: View {
     let cities: [City]
     let selectedID: String
@@ -32,7 +32,7 @@ struct CityMenu: View {
             .foregroundStyle(Theme.Colors.textPrimary)
             .padding(.horizontal, Theme.Spacing.medium)
             .frame(minHeight: Theme.minTapTarget)
-            .background(Theme.Colors.secondary, in: Capsule())
+            .floatingCapsule()
         }
         .accessibilityLabel(Text("City"))
         .accessibilityValue(Text(verbatim: cities.first { $0.id == selectedID }?.names.name(for: locale) ?? ""))
@@ -97,7 +97,10 @@ struct AreaNotices: View {
         if let notice = model.locationNotice {
             Label(notice, systemImage: "location.slash")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textMuted)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .padding(.horizontal, Theme.Spacing.medium)
+                .padding(.vertical, Theme.Spacing.small)
+                .floatingCapsule(RoundedRectangle(cornerRadius: Theme.Radius.control))
         }
         if model.isNearSearch, let radius = model.filters.radiusKm {
             areaChip(Text("Within \(radius) km of you"))
@@ -117,9 +120,73 @@ struct AreaNotices: View {
             .foregroundStyle(Theme.Colors.textPrimary)
             .padding(.horizontal, Theme.Spacing.medium)
             .frame(minHeight: Theme.minTapTarget)
-            .background(Theme.Colors.secondary, in: Capsule())
+            .floatingCapsule()
         }
         .buttonStyle(.plain)
         .accessibilityHint(Text("Shows the whole city again"))
+    }
+}
+
+extension View {
+    /// White background with a soft shadow, for controls lying on the map.
+    func floatingCapsule<S: Shape>(_ shape: S = Capsule()) -> some View {
+        background(Theme.Colors.background, in: shape)
+            .shadow(color: Theme.floatingShadow, radius: 6, y: 2)
+    }
+}
+
+/// Round button over the map. The prominent one is the blue "+".
+struct FloatingCircleButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var isProminent = false
+    let action: () -> Void
+
+    var body: some View {
+        let size: CGFloat = isProminent ? 60 : 48
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: isProminent ? 24 : 18, weight: .semibold))
+                .foregroundStyle(isProminent ? Theme.Colors.onPrimary : Theme.Colors.primary)
+                .frame(width: size, height: size)
+                .background(isProminent ? Theme.Colors.primary : Theme.Colors.background, in: Circle())
+                .shadow(color: Theme.floatingShadow, radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+/// "Who's in town" with the first few faces; opens the People list.
+struct PeoplePill: View {
+    let people: [PersonSummary]
+    var showsFaces = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Spacing.small) {
+                if showsFaces && !people.isEmpty {
+                    HStack(spacing: -10) {
+                        ForEach(people.prefix(3)) { person in
+                            MemberAvatar(photoID: person.photoID, name: person.firstName, size: 28)
+                        }
+                    }
+                } else {
+                    Image(systemName: "person.2")
+                        .foregroundStyle(Theme.Colors.primary)
+                }
+                Text("Who's in town")
+                Image(systemName: "chevron.right")
+                    .font(Theme.Fonts.caption.weight(.semibold))
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+            .font(Theme.Fonts.headline)
+            .foregroundStyle(Theme.Colors.textPrimary)
+            .padding(.horizontal, Theme.Spacing.medium)
+            .frame(minHeight: Theme.minTapTarget)
+            .floatingCapsule()
+        }
+        .buttonStyle(.plain)
     }
 }

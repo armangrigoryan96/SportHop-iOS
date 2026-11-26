@@ -5,6 +5,7 @@ struct SportChip: View {
     private let title: Text
     let isSelected: Bool
     let action: () -> Void
+    private var isFloating = false
 
     /// UI string from the string catalog, e.g. "All".
     init(title: LocalizedStringKey, isSelected: Bool, action: @escaping () -> Void) {
@@ -27,11 +28,21 @@ struct SportChip: View {
                 .foregroundStyle(isSelected ? Theme.Colors.onPrimary : Theme.Colors.textPrimary)
                 .padding(.horizontal, Theme.Spacing.medium + Theme.Spacing.tiny)
                 .frame(minHeight: Theme.minTapTarget)
-                .background(isSelected ? Theme.Colors.primary : Theme.Colors.secondary, in: Capsule())
-                .overlay(Capsule().strokeBorder(isSelected ? .clear : Theme.Colors.border))
+                .background(isSelected ? Theme.Colors.primary : unselectedFill, in: Capsule())
+                .overlay(Capsule().strokeBorder(isSelected || isFloating ? .clear : Theme.Colors.border))
+                .shadow(color: isFloating ? Theme.floatingShadow : .clear, radius: 6, y: 2)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var unselectedFill: Color { isFloating ? Theme.Colors.background : Theme.Colors.secondary }
+
+    /// White with a soft shadow, for chips lying on the map.
+    func floating() -> SportChip {
+        var chip = self
+        chip.isFloating = true
+        return chip
     }
 }
 

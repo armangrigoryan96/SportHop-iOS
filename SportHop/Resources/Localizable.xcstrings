@@ -1248,6 +1248,16 @@
         }
       }
     },
+    "Couldn't get your location.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось определить местоположение."
+          }
+        }
+      }
+    },
     "Couldn't get your location. Showing the whole city.": {
       "localizations": {
         "ru": {
@@ -2723,6 +2733,16 @@
         }
       }
     },
+    "Location is off. You can allow it in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Геолокация выключена. Её можно включить в Настройках."
+          }
+        }
+      }
+    },
     "Location is off for SportHop. Turn it on in Settings or place the pin by hand.": {
       "localizations": {
         "ru": {
@@ -3014,6 +3034,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Мои события"
+          }
+        }
+      }
+    },
+    "My location": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моё местоположение"
           }
         }
       }
@@ -4926,6 +4956,7 @@
       }
     },
     "Tap a pin to see the game.": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {

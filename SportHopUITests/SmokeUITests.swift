@@ -1,6 +1,6 @@
 import XCTest
 
-/// End-to-end smoke checks for SC-01 acceptance criterion 4: all four tabs work on a
+/// End-to-end smoke checks for SC-01 acceptance criterion 4: all tabs work on a
 /// small phone with the largest accessibility text size, in English and Russian.
 /// Run on "iPhone SE (3rd generation)" (CI does). Screenshots are attached to the test report.
 final class SmokeUITests: XCTestCase {
@@ -12,13 +12,13 @@ final class SmokeUITests: XCTestCase {
     }
 
     private let english = Strings(
-        tabs: ["Discover", "My events", "Chat", "Profile"],
+        tabs: ["Discover", "My events", "Chat"],
         createEvent: "Create event",
         continueAsTestUser: "Continue as test user",
         newEvent: "New event"
     )
     private let russian = Strings(
-        tabs: ["Обзор", "Мои события", "Чат", "Профиль"],
+        tabs: ["Обзор", "Мои события", "Чат"],
         createEvent: "Создать событие",
         continueAsTestUser: "Продолжить как тестовый пользователь",
         newEvent: "Новое событие"
@@ -81,7 +81,7 @@ final class SmokeUITests: XCTestCase {
 
     func testGuestPeopleAsksToSignIn() {
         let app = launch(language: "en", largestText: false)
-        let people = app.buttons["People"]
+        let people = app.buttons["Who's in town"]
         XCTAssertTrue(people.waitForExistence(timeout: 5))
         people.tap()
         XCTAssertTrue(app.staticTexts["Meet people in this city"].waitForExistence(timeout: 5))
@@ -92,7 +92,8 @@ final class SmokeUITests: XCTestCase {
     func testEmailCodeSignInLeadsToAgeGate() {
         let app = launch(language: "en", largestText: false, mockBackend: true)
 
-        app.tabBars.buttons["Profile"].tap()
+        // Profile opens from the photo in the Discover header.
+        app.navigationBars.buttons["Profile"].tap()
         app.buttons["Sign in"].firstMatch.tap()
         let email = app.buttons["Continue with email"]
         XCTAssertTrue(email.waitForExistence(timeout: 5))
