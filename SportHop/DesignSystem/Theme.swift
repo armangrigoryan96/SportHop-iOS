@@ -31,6 +31,9 @@ enum Theme {
         static let control: CGFloat = 12
     }
 
+    /// Under controls that float over the map.
+    static let floatingShadow = Color.black.opacity(0.15)
+
     /// Minimum interactive target on iOS.
     static let minTapTarget: CGFloat = 44
 

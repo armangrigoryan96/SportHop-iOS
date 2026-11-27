@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: String, Hashable, CaseIterable {
-    case discover, myEvents, chat, profile
+    case discover, myEvents, chat
 }
 
 /// Each tab owns its own NavigationStack so its local navigation
@@ -34,10 +34,6 @@ struct RootTabView: View {
             NavigationStack(path: $chatPath) { ChatListView() }
                 .tabItem { Label("Chat", systemImage: "bubble.left") }
                 .tag(AppTab.chat)
-
-            NavigationStack { ProfileView() }
-                .tabItem { Label("Profile", systemImage: "person") }
-                .tag(AppTab.profile)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if !network.isOnline {

@@ -38,6 +38,9 @@ final class DiscoverModel {
     private(set) var mapPhase: Phase = .idle
     /// Bumped when the map should jump to the city (first load, city change, area cleared).
     private(set) var recenterToken = 0
+    /// Where "My location" last moved the map; a new value moves it again.
+    private(set) var userFocus: MapFocus?
+    private(set) var showsUserLocation: Bool
 
     @ObservationIgnored private let service: EventService
     @ObservationIgnored private let location: LocationProvider
@@ -52,13 +55,13 @@ final class DiscoverModel {
         self.location = location
         self.defaults = defaults
         query = EventQuery(cityID: defaults.string(forKey: Self.cityKey) ?? Self.defaultCityID)
+        showsUserLocation = location.isAuthorized
     }
 
     var cityID: String { query.cityID }
     var filters: EventFilters { query.filters }
     var isAreaSearch: Bool { query.bounds != nil && query.near == nil }
     var isNearSearch: Bool { query.near != nil }
-    var locationAuthorized: Bool { location.isAuthorized }
 
     var selectedEvent: EventSummary? {
         guard let selectedEventID else { return nil }
@@ -122,6 +125,23 @@ final class DiscoverModel {
             next.near = nil
         }
         apply(next)
+    }
+
+    /// "My location": asks for permission if needed and moves the map there. Results stay as
+    /// they are; the map then offers "Search this area" when it shows a new place.
+    func locateMe() async {
+        // The open card belongs to a game the map is about to leave.
+        selectedEventID = nil
+        do {
+            let coordinate = try await location.currentLocation()
+            locationNotice = nil
+            showsUserLocation = true
+            userFocus = MapFocus(id: (userFocus?.id ?? 0) + 1, coordinate: coordinate)
+        } catch {
+            locationNotice = (error as? LocationFailure) == .denied
+                ? "Location is off. You can allow it in Settings."
+                : "Couldn't get your location."
+        }
     }
 
     func searchPendingArea() {
