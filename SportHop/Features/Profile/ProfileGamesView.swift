@@ -127,7 +127,8 @@ private struct ProfileGamesList: View {
     }
 }
 
-/// Sport, title, time and place; Host when the member organised it.
+/// Sport, title, time and place; the score and the member's result (ticket 30); Host when the
+/// member organised it.
 private struct ProfileGameRow: View {
     let game: ProfileGames.Game
     @Environment(ConfigStore.self) private var configStore
@@ -148,6 +149,18 @@ private struct ProfileGameRow: View {
                     Text(verbatim: [sportName, game.event.venueName].compactMap { $0 }.joined(separator: " · "))
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Colors.textMuted)
+                    if let score = game.score {
+                        HStack(spacing: Theme.Spacing.small) {
+                            Text(verbatim: score.text).font(Theme.Fonts.headline.monospacedDigit())
+                            switch game.result {
+                            case .won: Label("Won", systemImage: "trophy.fill").foregroundStyle(Theme.Colors.success)
+                            case .lost: Text("Lost").foregroundStyle(Theme.Colors.textMuted)
+                            case .draw: Text("Draw").foregroundStyle(Theme.Colors.textMuted)
+                            case nil: EmptyView()
+                            }
+                        }
+                        .font(Theme.Fonts.caption.weight(.semibold))
+                    }
                     if game.isHost {
                         TagLabel(title: "Host")
                     }

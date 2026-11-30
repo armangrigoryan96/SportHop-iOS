@@ -5,11 +5,9 @@ import SwiftUI
 struct ChatListView: View {
     @Environment(AuthSession.self) private var session
     @Environment(ProtectedActionGate.self) private var gate
-    @Environment(NetworkMonitor.self) private var network
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.chatService) private var service
-    @Environment(\.chatRealtime) private var realtime
-    @State private var model = ChatListModel()
+    /// Owned by RootTabView, which keeps it current for the tab's unread badge (ticket 29).
+    let model: ChatListModel
 
     var body: some View {
         Group {
@@ -45,25 +43,6 @@ struct ChatListView: View {
                 .onAppear { model.markOpened(route.eventID + "/" + (route.memberID ?? "")) }
         }
         .onAppear(perform: refresh)
-        // New messages and membership changes update counts and the list while it is open.
-        .task(id: session.userID) {
-            guard let userID = session.userID else { return }
-            for await _ in realtime.signals(eventID: nil, userID: userID) {
-                // A burst of messages costs one reload.
-                try? await Task.sleep(for: .milliseconds(500))
-                await model.load(service)
-            }
-        }
-        .onChange(of: session.userID) { _, userID in
-            model = ChatListModel()
-            if userID != nil { refresh() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { refresh() }
-        }
-        .onChange(of: network.isOnline) { _, online in
-            if online { refresh() }
-        }
     }
 
     private var list: some View {
@@ -186,7 +165,7 @@ private struct ChatRow: View {
 #if DEBUG
 #Preview {
     let session = AuthSession()
-    NavigationStack { ChatListView() }
+    NavigationStack { ChatListView(model: ChatListModel()) }
         .environment(session)
         .environment(ProtectedActionGate(session: session))
         .environment(NetworkMonitor(isOnline: true))

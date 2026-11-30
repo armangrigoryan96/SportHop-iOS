@@ -269,6 +269,18 @@ struct EventDetailDecodingTests {
         #expect(event.viewer.action == .cancelled)
     }
 
+    /// Ticket 30: guests get the numbers, members the sides too.
+    @Test func decodesScore() throws {
+        let scored = Self.guestJSON.replacingOccurrences(
+            of: #""participant_count":3"#,
+            with: #""participant_count":3,"score":{"sets":[[6,3],[4,6],[7,5]],"winner":"a","side_a":["h1"],"side_b":["u2"]}"#)
+        let score = try #require(try APIClient.decoder.decode(APIEnvelope<EventDetail>.self, from: Data(scored.utf8)).data.score)
+        #expect(score.text == "6-3 4-6 7-5")
+        #expect(score.winner == .sideA && score.sideB == ["u2"])
+        let guest = try APIClient.decoder.decode(APIEnvelope<EventDetail>.self, from: Data(Self.guestJSON.utf8)).data
+        #expect(guest.score == nil)
+    }
+
     @Test func translationIsOfferedOnlyForAnotherLanguage() {
         let ru = Locale(identifier: "ru")
         #expect(TextLanguage.differs("Friendly football after work, all levels welcome", from: ru))

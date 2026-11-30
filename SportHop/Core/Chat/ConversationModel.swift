@@ -341,6 +341,11 @@ final class ChatListModel {
         }
     }
 
+    /// Unread messages for the Chat tab badge; muted chats don't count.
+    var unreadTotal: Int {
+        chats.filter { !$0.muted }.reduce(0) { $0 + $1.unreadCount }
+    }
+
     /// Opening a chat reads it through its latest message.
     func markOpened(_ id: String) {
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }

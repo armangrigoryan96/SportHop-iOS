@@ -181,6 +181,7 @@ private struct EventDetailsContent: View {
                     BlockedMemberNotice()
                 }
                 hostRow
+                EventScoreSection(event: event, onChanged: onChanged)
                 PostEventSection(event: event, onChanged: onChanged)
                 MemberPrivateSection(event: event, onChanged: onChanged)
                 venue

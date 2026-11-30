@@ -127,6 +127,10 @@ protocol MembershipService: Sendable {
     func setPayment(eventID: String, userID: String, _ status: PaymentStatus) async throws -> PaymentRecord
     /// `PATCH /v1/events/:id/attendance`, from the end until seven days later.
     func markAttendance(eventID: String, userID: String, _ status: AttendanceStatus) async throws -> AttendanceStatus
+    /// `PUT /v1/events/:id/score` (ticket 30), host only, after the end.
+    func setScore(eventID: String, sets: [[Int]], sideA: [String], sideB: [String]) async throws -> EventScore
+    /// `DELETE /v1/events/:id/score`.
+    func deleteScore(eventID: String) async throws
 }
 
 struct LiveMembershipService: MembershipService {
@@ -160,6 +164,18 @@ struct LiveMembershipService: MembershipService {
         let attendance: AttendanceStatus
     }
 
+    private struct ScoreBody: Encodable {
+        let sets: [[Int]]
+        let sideA: [String]
+        let sideB: [String]
+
+        enum CodingKeys: String, CodingKey {
+            case sets
+            case sideA = "side_a"
+            case sideB = "side_b"
+        }
+    }
+
     private struct DecisionBody: Encodable {
         let decision: MemberDecision
         let reason: String?
@@ -190,6 +206,16 @@ struct LiveMembershipService: MembershipService {
         let envelope: APIEnvelope<AttendanceAnswer> = try await client.send(
             "v1/events/\(eventID)/attendance", method: "PATCH", body: AttendanceBody(userID: userID, attendance: status))
         return envelope.data.attendance
+    }
+
+    func setScore(eventID: String, sets: [[Int]], sideA: [String], sideB: [String]) async throws -> EventScore {
+        let envelope: APIEnvelope<EventScore> = try await client.send(
+            "v1/events/\(eventID)/score", method: "PUT", body: ScoreBody(sets: sets, sideA: sideA, sideB: sideB))
+        return envelope.data
+    }
+
+    func deleteScore(eventID: String) async throws {
+        let _: APIEnvelope<EventScore?> = try await client.send("v1/events/\(eventID)/score", method: "DELETE")
     }
 
     func requests(eventID: String) async throws -> JoinRequestList {
@@ -228,6 +254,10 @@ struct UnconfiguredMembershipService: MembershipService {
         throw APIError.notConfigured
     }
     func answerFeedback(eventID: String, _ answer: FeedbackAnswer) async throws -> FeedbackAnswer { throw APIError.notConfigured }
+    func setScore(eventID: String, sets: [[Int]], sideA: [String], sideB: [String]) async throws -> EventScore {
+        throw APIError.notConfigured
+    }
+    func deleteScore(eventID: String) async throws { throw APIError.notConfigured }
     func markAttendance(eventID: String, userID: String, _ status: AttendanceStatus) async throws -> AttendanceStatus {
         throw APIError.notConfigured
     }

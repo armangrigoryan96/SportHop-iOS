@@ -307,6 +307,21 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     }, session.token));
   }
 
+  // Ticket 30: the host's score after the end. The database checks sets and sides.
+  const score = path.match(new RegExp(`^/v1/events/(${UUID})/score$`, "i"));
+  if (score && (method === "PUT" || method === "DELETE")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    if (method === "DELETE") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_score_delete", { p_event_id: score[1] }, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_score_set", {
+      p_event_id: score[1], p_sets: body.sets ?? null, p_side_a: body.side_a ?? null, p_side_b: body.side_b ?? null,
+    }, session.token));
+  }
+
   const feedback = path.match(new RegExp(`^/v1/events/(${UUID})/feedback$`, "i"));
   if (feedback && method === "POST") {
     const session = await requireSession(ctx);

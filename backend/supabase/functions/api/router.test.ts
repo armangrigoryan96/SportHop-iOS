@@ -698,3 +698,18 @@ test("profile games pass when and cursor through, with the page's next_cursor", 
     ["api_profile_games", { p_profile_id: id, p_when: "past", p_cursor: "abc" }],
   ]);
 });
+
+test("score routes need a session and pass sets and sides to the database", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const a = "66666666-7777-4888-9999-000000000000";
+  const { backend, calls } = fakeBackend();
+  const body = `{"sets":[[6,3],[4,6]],"side_a":["${a}"],"side_b":["${id}"]}`;
+  for (const [method, b] of [["PUT", body], ["DELETE", undefined]] as const) {
+    assert.equal((await send(backend, request(method, `/v1/events/${id}/score`, { body: b }))).status, 401);
+    assert.equal((await send(backend, request(method, `/v1/events/${id}/score`, { token: "good", body: b }))).status, 200);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_event_score_set", { p_event_id: id, p_sets: [[6, 3], [4, 6]], p_side_a: [a], p_side_b: [id] }],
+    ["api_event_score_delete", { p_event_id: id }],
+  ]);
+});

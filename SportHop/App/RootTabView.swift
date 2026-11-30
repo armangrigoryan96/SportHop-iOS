@@ -12,10 +12,15 @@ struct RootTabView: View {
     @Environment(NetworkMonitor.self) private var network
     @Environment(Analytics.self) private var analytics
     @Environment(NotificationRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.chatService) private var chatService
+    @Environment(\.chatRealtime) private var realtime
     /// Kept across the rebuild that follows a language change.
     @SceneStorage("selectedTab") private var selection: AppTab = .discover
     @State private var discoverPath = NavigationPath()
     @State private var chatPath: [ChatRoute] = []
+    /// Kept here, not in the Chat tab, so the tab badge counts unread messages from launch (ticket 29).
+    @State private var chats = ChatListModel()
 
     var body: some View {
         @Bindable var gate = gate
@@ -31,8 +36,9 @@ struct RootTabView: View {
                 .tabItem { Label("My events", systemImage: "calendar") }
                 .tag(AppTab.myEvents)
 
-            NavigationStack(path: $chatPath) { ChatListView() }
+            NavigationStack(path: $chatPath) { ChatListView(model: chats) }
                 .tabItem { Label("Chat", systemImage: "bubble.left") }
+                .badge(chats.unreadTotal)
                 .tag(AppTab.chat)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -76,6 +82,28 @@ struct RootTabView: View {
         // Links and notification taps; held until the saved session is restored at launch.
         .onChange(of: router.pending) { _, _ in openPending() }
         .onChange(of: router.isReady) { _, _ in openPending() }
+        // New messages and membership changes update the chat list and the badge.
+        .task(id: session.userID) {
+            chats = ChatListModel()
+            guard let userID = session.userID else { return }
+            await chats.load(chatService)
+            for await _ in realtime.signals(eventID: nil, userID: userID) {
+                // A burst of messages costs one reload.
+                try? await Task.sleep(for: .milliseconds(500))
+                await chats.load(chatService)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reloadChats() }
+        }
+        .onChange(of: network.isOnline) { _, online in
+            if online { reloadChats() }
+        }
+    }
+
+    private func reloadChats() {
+        guard session.isSignedIn else { return }
+        Task { await chats.load(chatService) }
     }
 
     private func openPending() {
