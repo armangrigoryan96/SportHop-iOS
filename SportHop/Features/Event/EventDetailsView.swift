@@ -156,7 +156,9 @@ private struct EventDetailsContent: View {
     let onChanged: () -> Void
     @Environment(ConfigStore.self) private var configStore
     @Environment(AuthSession.self) private var session
+    @Environment(ProtectedActionGate.self) private var gate
     @Environment(\.locale) private var locale
+    @State private var choosingMapApp = false
 
     var body: some View {
         ScrollView {
@@ -179,6 +181,7 @@ private struct EventDetailsContent: View {
                     BlockedMemberNotice()
                 }
                 hostRow
+                EventScoreSection(event: event, onChanged: onChanged)
                 PostEventSection(event: event, onChanged: onChanged)
                 MemberPrivateSection(event: event, onChanged: onChanged)
                 venue
@@ -222,7 +225,9 @@ private struct EventDetailsContent: View {
             }
         }
         if let hostID = event.host.id {
-            NavigationLink { MemberProfileView(userID: hostID) } label: { label }
+            NavigationLink {
+                MemberProfileView(userID: hostID, privateChat: event.privateChat(with: hostID, myID: session.userID))
+            } label: { label }
                 .buttonStyle(.plain)
         } else {
             label
@@ -237,9 +242,9 @@ private struct EventDetailsContent: View {
                 Text(verbatim: event.venueName)
                     .font(Theme.Fonts.headline)
                 if let address = event.venueAddress, !address.isEmpty {
-                    Text(verbatim: address)
-                        .font(Theme.Fonts.caption)
-                        .foregroundStyle(Theme.Colors.textMuted)
+                    Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }
+                        .font(Theme.Fonts.body)
+                        .textSelection(.enabled)
                 }
                 switch event.bookingStatus {
                 case .hostReserved:
@@ -261,16 +266,11 @@ private struct EventDetailsContent: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                Button("Open in Maps", systemImage: "map", action: openInMaps)
+                Button("Open in Maps", systemImage: "map") { choosingMapApp = true }
                     .buttonStyle(.secondary)
+                    .mapAppChoice(isPresented: $choosingMapApp, name: event.venueName, coordinate: event.location.coordinate)
             }
         }
-    }
-
-    private func openInMaps() {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: event.location.coordinate))
-        item.name = event.venueName
-        item.openInMaps()
     }
 
     // MARK: Costs
@@ -301,38 +301,39 @@ private struct EventDetailsContent: View {
     // MARK: Participants
 
     private var participants: some View {
-        section(event.viewer.action == .ended ? "Who was there" : "Who's going") {
-            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                Text(event.spotsLeft > 0 ? "\(event.participantCount) of \(event.capacity) places taken" : "Full")
-                    .font(Theme.Fonts.body)
-                // After the end the host still comes here to mark attendance.
-                if event.viewer.action == .manage || event.viewer.attendanceOpen == true {
-                    manageLink
-                }
-                if let roster = event.roster {
-                    ForEach(roster) { member in
-                        NavigationLink { MemberProfileView(userID: member.userID) } label: {
-                            HStack(spacing: Theme.Spacing.small + Theme.Spacing.tiny) {
-                                MemberAvatar(photoID: member.photoID, name: member.displayName, size: 40)
-                                Text(verbatim: member.displayName)
-                                    .foregroundStyle(Theme.Colors.textPrimary)
-                                if member.isHost {
-                                    TagLabel(title: "Host")
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .foregroundStyle(Theme.Colors.textMuted)
-                            }
-                            .frame(minHeight: Theme.minTapTarget)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                } else {
-                    Text("Sign in to see who's going.")
-                        .font(Theme.Fonts.caption)
-                        .foregroundStyle(Theme.Colors.textMuted)
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            HStack(spacing: Theme.Spacing.small) {
+                Text(event.viewer.action == .ended ? "Who was there" : "Players \(event.participantCount) of \(event.capacity)")
+                    .font(Theme.Fonts.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if event.viewer.action != .ended {
+                    Text(event.spotsLeft > 0 ? "\(event.spotsLeft) spots left" : "Full")
+                        .font(Theme.Fonts.caption.weight(.semibold))
+                        .foregroundStyle(Theme.Colors.primary)
+                        .padding(.horizontal, Theme.Spacing.small)
+                        .padding(.vertical, Theme.Spacing.tiny)
+                        .background(Theme.Colors.secondary, in: Capsule())
                 }
             }
+            // After the end the host still comes here to mark attendance.
+            if event.viewer.action == .manage || event.viewer.attendanceOpen == true {
+                manageLink
+            }
+            ParticipantsCourt(event: event, onJoin: joinFromCourt)
+            if event.roster == nil {
+                Text("Sign in to see who's going.")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+        }
+    }
+
+    /// "+" on a free place does what the main button does.
+    private var joinFromCourt: (() -> Void)? {
+        switch event.viewer.action {
+        case .request, .joinWaitlist: onRequest
+        case .signIn, .completeProfile: { gate.perform(.requestToJoin(eventID: event.id)) {} }
+        default: nil
         }
     }
 

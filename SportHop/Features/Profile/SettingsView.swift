@@ -20,7 +20,7 @@ struct SettingsView: View {
             if session.isSignedIn {
                 Section {
                     NavigationLink { PeopleSettingsView() } label: {
-                        Label("Show me in People", systemImage: "person.2")
+                        Label("Who's in town", systemImage: "person.2")
                     }
                     NavigationLink { SignInMethodsView() } label: {
                         Label("Sign-in methods", systemImage: "person.badge.key")

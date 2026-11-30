@@ -135,7 +135,7 @@ struct ProfileBasicsStep: View {
     }
 }
 
-/// Optional: three photo slots. Joining and hosting need one photo (approved or in review).
+/// Optional: three photo slots. Others see a photo once a moderator approves it; until then, initials.
 /// After the first photo the flow moves on; the other slots can be filled in Edit profile.
 struct PhotosStep: View {
     @Environment(AuthSession.self) private var session
@@ -146,7 +146,7 @@ struct PhotosStep: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.large) {
                 OnboardingHeader(title: "Add photos", step: 2)
-                Text("Add up to three photos. You need one photo to join or host events.")
+                Text("Add up to three photos. They are optional. Others see them once they are approved.")
                     .foregroundStyle(Theme.Colors.textMuted)
 
                 PhotoSlotsEditor(photos: me.photos)

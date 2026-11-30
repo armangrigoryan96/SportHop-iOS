@@ -62,12 +62,14 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let role: String
         /// Host view of an accepted player only.
         let attendance: AttendanceStatus?
+        /// Level in the event's sport (beginner, intermediate, advanced), if set.
+        var level: String?
 
         var id: String { userID }
         var isHost: Bool { role == "host" }
 
         enum CodingKeys: String, CodingKey {
-            case role, attendance
+            case role, attendance, level
             case userID = "user_id"
             case displayName = "display_name"
             case photoID = "photo_id"
@@ -130,6 +132,10 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let bookingStatus: BookingStatus
     let capacity: Int
     let waitlistEnabled: Bool
+    /// Players take a free place at once (ticket 21); nil or false: the host accepts requests.
+    let autoAccept: Bool?
+    /// False: the host organises without playing and takes no place (ticket 22).
+    let hostPlays: Bool?
     let status: Status
     let participantCount: Int
     let spotsLeft: Int
@@ -143,9 +149,11 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let roster: [Member]?
     let privateDetails: PrivateDetails?
     let viewer: Viewer
+    /// Entered by the host after the end (ticket 30); nil until then.
+    var score: EventScore?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, location, timezone, currency, capacity, status, description, host, roster, viewer
+        case id, title, location, timezone, currency, capacity, status, description, host, roster, viewer, score
         case sportID = "sport_id"
         case cityID = "city_id"
         case venueName = "venue_name"
@@ -158,6 +166,8 @@ struct EventDetail: Decodable, Equatable, Sendable {
         case paymentMode = "payment_mode"
         case bookingStatus = "booking_status"
         case waitlistEnabled = "waitlist_enabled"
+        case autoAccept = "auto_accept"
+        case hostPlays = "host_plays"
         case participantCount = "participant_count"
         case spotsLeft = "spots_left"
         case equipmentNotes = "equipment_notes"
@@ -168,6 +178,81 @@ struct EventDetail: Decodable, Equatable, Sendable {
 
     var price: Money { Money(minorUnits: priceMinor, currencyCode: currency) }
     var eventTimeZone: TimeZone { TimeZone(identifier: timezone) ?? .gmt }
+}
+
+/// Ticket 30: the score of an ended game. Racket sports have one pair per set, other sports one
+/// pair for the whole game. Sides come to members only (user IDs from the roster).
+struct EventScore: Decodable, Equatable, Sendable {
+    enum Side: String, Decodable, Sendable {
+        case sideA = "a"
+        case sideB = "b"
+    }
+
+    let sets: [[Int]]
+    /// Nil for a draw.
+    let winner: Side?
+    var sideA: [String]?
+    var sideB: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case sets, winner
+        case sideA = "side_a"
+        case sideB = "side_b"
+    }
+
+    /// "6-3 4-6 7-5", or "10-4".
+    var text: String {
+        sets.map { $0.map(String.init).joined(separator: "-") }.joined(separator: " ")
+    }
+
+    /// Tennis-like sports are scored by sets, the rest by one total.
+    static func bySets(_ sportID: String) -> Bool {
+        ["tennis", "padel", "badminton", "table_tennis"].contains(sportID)
+    }
+}
+
+/// `GET /v1/profiles/:id/games` (ticket 28): events the member hosts or was accepted to.
+/// Cancelled and hidden events are left out by the server.
+struct ProfileGames: Equatable, Sendable {
+    enum When: String, Sendable {
+        case upcoming, past
+    }
+
+    /// The member's game result once the host entered a score (ticket 30).
+    enum Result: String, Decodable, Sendable {
+        case won, lost, draw
+    }
+
+    /// The Discover card plus the member's role in it, and the score of a past game.
+    struct Game: Decodable, Equatable, Identifiable, Sendable {
+        let event: EventSummary
+        let isHost: Bool
+        var score: EventScore?
+        /// Nil when there's no score or the member wasn't on a side.
+        var result: Result?
+
+        var id: String { event.id }
+
+        private enum CodingKeys: String, CodingKey {
+            case role, score, result
+        }
+
+        init(event: EventSummary, isHost: Bool) {
+            self.event = event
+            self.isHost = isHost
+        }
+
+        init(from decoder: Decoder) throws {
+            event = try EventSummary(from: decoder)
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            isHost = try container.decode(String.self, forKey: .role) == "host"
+            score = try container.decodeIfPresent(EventScore.self, forKey: .score)
+            result = try container.decodeIfPresent(Result.self, forKey: .result)
+        }
+    }
+
+    let items: [Game]
+    let nextCursor: String?
 }
 
 /// `GET /v1/profiles/:id`: what a signed-in member may see of another member.

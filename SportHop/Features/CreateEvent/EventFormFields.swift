@@ -50,13 +50,6 @@ struct EventFormFields: View {
 
     private var place: some View {
         section("Place") {
-            chips("City", field: "city_id", disabled: locked) {
-                ForEach(cities) { city in
-                    SportChip(verbatim: city.names.name(for: locale), isSelected: draft.cityID == city.id) {
-                        draft.cityID = city.id
-                    }
-                }
-            }
             Button { isPickingVenue = true } label: {
                 HStack(spacing: Theme.Spacing.medium) {
                     Image(systemName: "mappin.and.ellipse")
@@ -83,6 +76,7 @@ struct EventFormFields: View {
             .accessibilityLabel(Text("Place"))
             .accessibilityValue(Text(verbatim: draft.venue?.name ?? ""))
             fieldErrorLabel("venue")
+            fieldErrorLabel("city_id")
             hint("Public places only. Choosing a place doesn't book a court; arrange that yourself.")
         }
     }
@@ -107,15 +101,18 @@ struct EventFormFields: View {
             if let start = draft.startAt, let end = draft.endAt {
                 EventTimeLabel(start: start, end: end, eventTimeZone: timeZone)
             }
-            hint("Times are in the city's local time.")
+            hint("Times are in the local time of the place.")
         }
     }
 
     private var players: some View {
         section("Players") {
+            Toggle("I'm playing too", isOn: $draft.hostPlays)
+                .font(Theme.Fonts.headline)
+            fieldErrorLabel("host_plays")
             Stepper(value: $draft.capacity, in: capacityRange) {
                 HStack {
-                    Text("Players, including you")
+                    Text(draft.hostPlays ? "Players, including you" : "Players")
                     Spacer()
                     Text(verbatim: "\(draft.capacity)").monospacedDigit()
                 }
@@ -129,6 +126,10 @@ struct EventFormFields: View {
                 .font(Theme.Fonts.headline)
             Toggle("Waitlist when full", isOn: $draft.waitlistEnabled)
                 .font(Theme.Fonts.headline)
+            Toggle("Players join right away", isOn: $draft.autoAccept)
+                .font(Theme.Fonts.headline)
+            hint(draft.autoAccept ? "Anyone can take a free place. You'll get a notice when someone joins."
+                                  : "You accept or decline each request yourself.")
             chips("Languages at the game (up to 5)", field: "event_languages") {
                 ForEach(SpokenLanguages.codes, id: \.self) { code in
                     SportChip(verbatim: SpokenLanguages.name(code, locale: locale), isSelected: draft.languages.contains(code)) {

@@ -2,10 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jpeg } from "./jpeg_fixture.ts";
+import { CIPHER_PREFIX, decryptText, importMessageKey } from "./message_crypto.ts";
 import { type Backend, handle, lastAuthenticatedAt, MAX_BODY_BYTES, type RpcResult, textRejection } from "./router.ts";
 
 const NOW = new Date("2026-11-05T12:00:00Z");
 const nowSeconds = NOW.getTime() / 1000;
+const messageKey = await importMessageKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 
 function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSeconds) {
   const calls: { fn: string; args: Record<string, unknown>; token: string | null }[] = [];
@@ -39,6 +41,7 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       async thumbnail(bytes) { return bytes.length ? new TextEncoder().encode("thumb") : null; },
     },
     adminOrigins: ["http://localhost:5180"],
+    messageKey,
   };
   return { backend, calls, files, removed };
 }
@@ -380,21 +383,40 @@ test("chat routes need a session and pass cursors, text and settings to the data
     ["POST", `/v1/messages/${key}/hide`, "{}"],
     ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":12}'],
     ["PATCH", `/v1/events/${id}/chat-mute`, '{"muted":true}'],
+    // Ticket 24 private chats, ticket 25 edit and reactions.
+    ["GET", `/v1/events/${id}/messages?member=${key}`],
+    ["POST", `/v1/events/${id}/messages`, `{"text":"Hi","client_message_id":"${key}","member_id":"${key}"}`],
+    ["PATCH", `/v1/events/${id}/chat-read`, `{"last_read_sequence":3,"member_id":"${key}"}`],
+    ["PATCH", `/v1/messages/${key}`, '{"text":"See you at 8"}'],
+    ["PUT", `/v1/messages/${key}/reaction`, '{"emoji":"👍"}'],
+    ["PUT", `/v1/messages/${key}/reaction`, '{"emoji":null}'],
   ];
   for (const [method, path, body] of routes) {
     assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
     assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
   }
+  // Texts leave encrypted (ticket 26); the rest of the call is compared as it was.
+  for (const call of calls.filter((c) => "p_body" in c.args)) {
+    assert.ok(String(call.args.p_body).startsWith(CIPHER_PREFIX));
+    assert.equal(await decryptText(messageKey, String(call.args.p_body)), call.args.p_text);
+    delete call.args.p_body;
+  }
   assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
     ["api_me_chats", {}, "good"],
-    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null }, "good"],
-    ["api_event_messages", { p_event_id: id, p_before: 41, p_after: null }, "good"],
-    ["api_event_messages", { p_event_id: id, p_before: null, p_after: 7 }, "good"],
-    ["api_event_message_send", { p_event_id: id, p_text: "See you at 7", p_client_id: key }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null, p_member: null }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: 41, p_after: null, p_member: null }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: 7, p_member: null }, "good"],
+    ["api_event_message_send", { p_event_id: id, p_text: "See you at 7", p_client_id: key, p_member: null }, "good"],
     ["api_message_delete", { p_message_id: key }, "good"],
     ["api_message_hide", { p_message_id: key }, "good"],
-    ["api_chat_read", { p_event_id: id, p_sequence: 12 }, "good"],
+    ["api_chat_read", { p_event_id: id, p_sequence: 12, p_member: null }, "good"],
     ["api_chat_mute", { p_event_id: id, p_muted: true }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null, p_member: key }, "good"],
+    ["api_event_message_send", { p_event_id: id, p_text: "Hi", p_client_id: key, p_member: key }, "good"],
+    ["api_chat_read", { p_event_id: id, p_sequence: 3, p_member: key }, "good"],
+    ["api_message_edit", { p_message_id: key, p_text: "See you at 8" }, "good"],
+    ["api_message_react", { p_message_id: key, p_emoji: "👍" }, "good"],
+    ["api_message_react", { p_message_id: key, p_emoji: null }, "good"],
   ]);
 });
 
@@ -406,6 +428,9 @@ test("chat routes reject bad cursors, client IDs and settings before the databas
     ["POST", `/v1/events/${id}/messages`, '{"text":"hi","client_message_id":"retry-1"}'],
     ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":-1}'],
     ["PATCH", `/v1/events/${id}/chat-mute`, '{"muted":"yes"}'],
+    ["GET", `/v1/events/${id}/messages?member=bob`],
+    ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":1,"member_id":7}'],
+    ["PUT", `/v1/messages/${id}/reaction`, '{"emoji":5}'],
   ];
   for (const [method, path, body] of bad) {
     assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 400, `${method} ${path}`);
@@ -636,4 +661,55 @@ test("text refused by the database filter becomes 400 TEXT_NOT_ALLOWED on its fi
   assert.equal(status, 400);
   assert.equal(body.error.code, "TEXT_NOT_ALLOWED");
   assert.deepEqual(body.error.field_errors, { about: "inappropriate" });
+});
+
+test("chat texts reach the database encrypted and come back readable", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const key = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const { backend, calls } = fakeBackend();
+  let stored = "";
+  backend.rpc = async (fn, args, token) => {
+    calls.push({ fn, args, token });
+    if (fn === "api_event_message_send") stored = String(args.p_body);
+    return { data: [{ id: key, body: stored, kind: "user" }, { kind: "system", body: "event_cancelled" }] };
+  };
+  const sent = await send(backend, request("POST", `/v1/events/${id}/messages`,
+    { token: "good", body: `{"text":"Встретимся в 7","client_message_id":"${key}"}` }));
+  assert.ok(stored.startsWith(CIPHER_PREFIX) && !stored.includes("Встретимся"));
+  assert.equal(sent.body.data[0].body, "Встретимся в 7");
+  assert.equal(sent.body.data[1].body, "event_cancelled");
+  const page = await send(backend, request("GET", `/v1/events/${id}/messages`, { token: "good" }));
+  assert.equal(page.body.data[0].body, "Встретимся в 7");
+
+  const keyless = fakeBackend().backend;
+  delete keyless.messageKey;
+  const refused = await send(keyless, request("POST", `/v1/events/${id}/messages`,
+    { token: "good", body: `{"text":"Hi","client_message_id":"${key}"}` }));
+  assert.equal(refused.status, 503, "without the key nothing is stored in the clear");
+});
+
+test("profile games pass when and cursor through, with the page's next_cursor", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend({ api_profile_games: { data: [{ id: "e1" }], next_cursor: "abc" } as RpcResult });
+  assert.equal((await send(backend, request("GET", `/v1/profiles/${id}/games?when=past`))).status, 401);
+  const page = await send(backend, request("GET", `/v1/profiles/${id}/games?when=past&cursor=abc`, { token: "good" }));
+  assert.deepEqual(page.body, { data: [{ id: "e1" }], next_cursor: "abc" });
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_profile_games", { p_profile_id: id, p_when: "past", p_cursor: "abc" }],
+  ]);
+});
+
+test("score routes need a session and pass sets and sides to the database", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const a = "66666666-7777-4888-9999-000000000000";
+  const { backend, calls } = fakeBackend();
+  const body = `{"sets":[[6,3],[4,6]],"side_a":["${a}"],"side_b":["${id}"]}`;
+  for (const [method, b] of [["PUT", body], ["DELETE", undefined]] as const) {
+    assert.equal((await send(backend, request(method, `/v1/events/${id}/score`, { body: b }))).status, 401);
+    assert.equal((await send(backend, request(method, `/v1/events/${id}/score`, { token: "good", body: b }))).status, 200);
+  }
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_event_score_set", { p_event_id: id, p_sets: [[6, 3], [4, 6]], p_side_a: [a], p_side_b: [id] }],
+    ["api_event_score_delete", { p_event_id: id }],
+  ]);
 });

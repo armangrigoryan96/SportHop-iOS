@@ -67,6 +67,27 @@ struct City: Codable, Equatable, Identifiable, Sendable {
 
     var timeZone: TimeZone? { TimeZone(identifier: timezone) }
 
+    /// The server accepts an event place at most 50 km from its city's center; a little less here,
+    /// so a rounding difference never lets the app accept a place the server refuses.
+    static let eventRadiusMeters = 49_000.0
+
+    /// The city closest to a point, if one is within `radius` meters. Nobody picks a city by hand
+    /// (ticket 20): an event belongs to the city around its place, People to the city on the map.
+    static func nearest(to lat: Double, _ lng: Double, in cities: [City], within radius: Double = .infinity) -> City? {
+        cities
+            .map { ($0, distance($0.location.lat, $0.location.lng, lat, lng)) }
+            .filter { $0.1 <= radius }
+            .min { $0.1 < $1.1 }?.0
+    }
+
+    /// Great-circle distance in meters.
+    private static func distance(_ lat1: Double, _ lng1: Double, _ lat2: Double, _ lng2: Double) -> Double {
+        let rad = Double.pi / 180
+        let dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad
+        let haversine = sin(dLat / 2) * sin(dLat / 2) + cos(lat1 * rad) * cos(lat2 * rad) * sin(dLng / 2) * sin(dLng / 2)
+        return 6_371_000 * 2 * atan2(sqrt(haversine), sqrt(1 - haversine))
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, names, timezone, currency, location
         case countryCode = "country_code"

@@ -35,6 +35,8 @@ const card = (title, ...body) => h("section", { class: "card" }, title ? h("h3",
 const details = (pairs) => h("dl", {}, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? "—")]));
 const userLink = (id, name) => (id ? h("a", { href: `#/users/${id}` }, name || id) : "—");
 const eventLink = (id, title) => (id ? h("a", { href: `#/events/${id}` }, title || id) : "—");
+// A reported message comes as its whole text; the lists show the start of it.
+const short = (text) => (text && text.length > 80 ? text.slice(0, 80) + "…" : text);
 const failure = (error) => card(null, h("p", { class: "error" }, error.message));
 
 function table(headers, rows, onClick) {
@@ -250,7 +252,7 @@ async function queuePage(state) {
     card(null, table(["", "Target", "What", "Reason", "Reporter", "Reports on target", "Sent", "State"],
       reports.map((r) => [[
         r.urgent && r.state !== "closed" ? badge("urgent") : "",
-        r.target_type, r.label ?? "—", r.reason.replaceAll("_", " "), r.reporter?.display_name ?? "deleted member",
+        r.target_type, short(r.label) ?? "—", r.reason.replaceAll("_", " "), r.reporter?.display_name ?? "deleted member",
         r.open_reports_on_target, time(r.created_at), badge(r.state),
       ], r.id]), (id) => { location.hash = `#/reports/${id}`; })));
 }
@@ -382,7 +384,7 @@ async function userPage(id) {
       u.hosted_events.map((e) => [[e.title, badge(e.status), badge(e.visibility), time(e.start_at)], e.id]),
       (eid) => { location.hash = `#/events/${eid}`; })),
     card("Reports about this member", table(["Target", "What", "Reason", "State", "Sent"],
-      u.reports.map((r) => [[r.target_type, r.label ?? "—", r.reason.replaceAll("_", " "), badge(r.state), time(r.created_at)], r.id]),
+      u.reports.map((r) => [[r.target_type, short(r.label) ?? "—", r.reason.replaceAll("_", " "), badge(r.state), time(r.created_at)], r.id]),
       (rid) => { location.hash = `#/reports/${rid}`; })),
     card("Decisions", actionsTable(u.actions)));
 }

@@ -1,9 +1,13 @@
+import CoreLocation
 import SwiftUI
 
 /// Choose where the event happens: a listed venue, or a pin placed on the map with a name and
 /// address. Only public places; placing a pin never reserves anything.
 struct VenuePickerView: View {
+    /// Saved places are listed for this city (the event's, else the home city); a pin may go
+    /// anywhere near an open city.
     let city: City
+    let cities: [City]
     let current: VenueChoice?
     let onPick: (VenueChoice) -> Void
 
@@ -17,7 +21,8 @@ struct VenuePickerView: View {
         List {
             Section {
                 NavigationLink {
-                    VenuePinView(city: city, current: pinValue) { choice in
+                    VenuePinView(cities: cities, start: CLLocationCoordinate2D(latitude: city.location.lat, longitude: city.location.lng),
+                                 current: pinValue) { choice in
                         onPick(choice)
                         dismiss()
                     }

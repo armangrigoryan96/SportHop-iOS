@@ -178,8 +178,8 @@ select pg_temp.act_as((select id from t where name = 'owner'));
 select pg_temp.check(public.api_photo_delete((select id from ph where slot = 1)) -> 'storage' -> 'remove_keys' -> 0 is not null,
   'delete hands back the file for removal');
 select public.api_photo_delete((select id from ph where slot = 2));
-select pg_temp.check(public.api_photo_delete((select id from ph where slot = 3)) -> 'data' -> 'participation' -> 'missing' ? 'approved_photo',
-  'deleting the last approved photo is allowed and blocks joining again');
+select pg_temp.check(public.api_photo_delete((select id from ph where slot = 3)) -> 'data' -> 'participation' ->> 'ready' = 'true',
+  'deleting the last photo is allowed and does not block joining');
 reset role;
 
 rollback;

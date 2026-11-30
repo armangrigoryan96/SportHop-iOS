@@ -43,7 +43,7 @@ declare id uuid;
 begin
   id := (public.api_event_create(jsonb_build_object(
     'title', 'Sunday football', 'description', 'Friendly five-a-side, all levels welcome.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', pg_temp.at(48), 'end_at', pg_temp.at(50), 'capacity', 3,
     'event_languages', jsonb_build_array('en'), 'payment_mode', 'pay_organizer', 'price_minor', 1500,
@@ -75,9 +75,9 @@ update profiles p set display_name = initcap(t.name) || ' Person', home_city_id 
   about = 'Weekend player, ' || t.name
 from t where p.id = t.id;
 insert into profile_sports select id, 'football' from t;
-insert into profile_languages select id, 'en' from t;
+insert into profile_languages select id, 'en' from t where name <> 'unready';
 insert into profile_photos (owner_id, storage_key, slot, review_status)
-select id, name || '/1', 1, 'approved' from t where name <> 'unready';
+select id, name || '/1', 1, 'approved' from t;
 insert into blocks values (pg_temp.u('blocker'), pg_temp.u('host'));
 
 select pg_temp.as_('host');
@@ -300,6 +300,50 @@ update account_private set account_state = 'suspended' where user_id = pg_temp.u
 select pg_temp.as_('host');
 select pg_temp.check(pg_temp.err(public.api_event_decision(pg_temp.ev('paid'), pg_temp.u('eve'), 'accept', null)) = 'MEMBER_UNAVAILABLE',
   'a member suspended after requesting cannot be admitted');
+
+-- Instant joining (ticket 21) --------------------------------------------------------------------
+select pg_temp.as_('host');
+select pg_temp.check(pg_temp.err(public.api_event_create('{"auto_accept": "yes"}', gen_random_uuid())) = 'VALIDATION',
+  'the setting must be a boolean');
+select pg_temp.check((public.api_event_create('{"title": "New draft"}', gen_random_uuid())->'data'->>'auto_accept')::boolean,
+  'a new event lets people join at once by default');
+select pg_temp.publish('auto', '{"capacity": 2, "auto_accept": true}');  -- paid, host + 1
+select pg_temp.check((public.api_event_detail(pg_temp.ev('auto'))->'data'->>'auto_accept')::boolean,
+  'the event says people join at once');
+select pg_temp.as_('dan');
+create temp table joined as select public.api_event_request(pg_temp.ev('auto'), null) answer;
+select pg_temp.check((select pg_temp.st(answer) from joined) = 'accepted'
+    and exists (select 1 from chat_reads where event_id = pg_temp.ev('auto') and user_id = pg_temp.u('dan'))
+    and exists (select 1 from payment_records where event_id = pg_temp.ev('auto') and participant_id = pg_temp.u('dan'))
+    and pg_temp.notes('host', 'member_joined') = 1 and pg_temp.notes('dan', 'request_accepted') = 0,
+  'a free place is taken at once: chat, payment record, and the host is told');
+select pg_temp.check(pg_temp.st(public.api_event_request(pg_temp.ev('auto'), null)) = 'accepted',
+  'asking again changes nothing');
+select pg_temp.check(pg_temp.notes('host', 'member_joined') = 1, 'and tells the host only once');
+select pg_temp.as_('bob');
+select pg_temp.check(pg_temp.err(public.api_event_request(pg_temp.ev('auto'), null)) = 'EVENT_FULL',
+  'a full event without a waitlist is still full');
+select pg_temp.as_('host');
+select pg_temp.check(public.api_event_update(pg_temp.ev('auto'), jsonb_build_object('auto_accept', false,
+    'expected_version', (select version from events where id = pg_temp.ev('auto'))))->'data'->>'auto_accept' = 'false',
+  'the host can switch to approving requests');
+
+-- A host who doesn't play (ticket 22) ------------------------------------------------------------
+select pg_temp.as_('host');
+select pg_temp.publish('organiser', '{"capacity": 2, "auto_accept": true, "host_plays": false, "payment_mode": "free", "price_minor": 0}');
+select pg_temp.check((public.api_event_detail(pg_temp.ev('organiser'))->'data'->>'participant_count')::int = 0
+    and (public.api_event_detail(pg_temp.ev('organiser'))->'data'->>'spots_left')::int = 2,
+  'a host who does not play takes no place');
+select pg_temp.as_('ann');  select public.api_event_request(pg_temp.ev('organiser'), null);
+select pg_temp.as_('dan');
+select pg_temp.check(pg_temp.st(public.api_event_request(pg_temp.ev('organiser'), null)) = 'accepted',
+  'so every place goes to players');
+select pg_temp.as_('host');
+select pg_temp.check(public.api_event_update(pg_temp.ev('organiser'), jsonb_build_object('host_plays', true,
+    'expected_version', (select version from events where id = pg_temp.ev('organiser'))))->'error'->'field_errors'->>'host_plays' = 'full',
+  'the host can join in only while a place is free');
+select pg_temp.check(public.api_event_detail(pg_temp.ev('organiser'))->'data'->'roster' @> '[{"role": "host"}]',
+  'the host stays in the roster (chat, management)');
 
 -- Start time --------------------------------------------------------------------------------------
 reset role;

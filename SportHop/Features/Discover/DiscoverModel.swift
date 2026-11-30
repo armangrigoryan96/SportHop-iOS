@@ -2,8 +2,10 @@ import CoreLocation
 import Observation
 import SwiftUI
 
-/// Discover state: city, applied filters, search area, and the list and map results. Both
-/// views read the same `query`, so switching tabs never changes or resets the filters.
+/// Discover state: applied filters, the map area, and the list and map results. There is no
+/// city to pick (ticket 20): results are the games in the map area, loaded again whenever the map
+/// shows a place outside it. Both views read the same `query`, so switching tabs never changes
+/// or resets the filters.
 @MainActor
 @Observable
 final class DiscoverModel {
@@ -15,18 +17,16 @@ final class DiscoverModel {
         case idle, loading, loaded, failed
     }
 
-    static let cityKey = "discover.cityID"
-    static let defaultCityID = "tbilisi"
+    /// Tbilisi, until the user's location or home city is known.
+    static let defaultCenter = CLLocationCoordinate2D(latitude: 41.7151, longitude: 44.8271)
 
     var mode: Mode = .map {
         didSet { if mode != oldValue { Task { await loadIfNeeded() } } }
     }
 
     private(set) var query: EventQuery
-    /// Shown on the map after the user pans; tapping "Search this area" applies it.
-    var pendingBounds: MapBounds?
     var selectedEventID: String?
-    /// Explains why the distance filter couldn't be used; the search falls back to the city.
+    /// Explains why the distance filter couldn't be used; the search falls back to the map area.
     var locationNotice: LocalizedStringKey?
 
     private(set) var listItems: [EventSummary] = []
@@ -36,7 +36,9 @@ final class DiscoverModel {
     private(set) var mapItems: [EventSummary] = []
     private(set) var mapCapped = false
     private(set) var mapPhase: Phase = .idle
-    /// Bumped when the map should jump to the city (first load, city change, area cleared).
+    /// Where the map stands at start: the user, else their home city.
+    private(set) var center = DiscoverModel.defaultCenter
+    /// Bumped when the map should jump to `center`.
     private(set) var recenterToken = 0
     /// Where "My location" last moved the map; a new value moves it again.
     private(set) var userFocus: MapFocus?
@@ -44,24 +46,32 @@ final class DiscoverModel {
 
     @ObservationIgnored private let service: EventService
     @ObservationIgnored private let location: LocationProvider
-    @ObservationIgnored private let defaults: UserDefaults
+    /// Set once the map shows the user or they moved it; the home city no longer moves it then.
+    @ObservationIgnored private var isPlaced = false
     /// Results belong to one query; older answers arriving late are dropped.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var listGeneration = -1
     @ObservationIgnored private var mapGeneration = -1
 
-    init(service: EventService, location: LocationProvider, defaults: UserDefaults = .standard) {
+    init(service: EventService, location: LocationProvider) {
         self.service = service
         self.location = location
-        self.defaults = defaults
-        query = EventQuery(cityID: defaults.string(forKey: Self.cityKey) ?? Self.defaultCityID)
+        query = EventQuery(bounds: Self.area(around: Self.defaultCenter))
         showsUserLocation = location.isAuthorized
     }
 
-    var cityID: String { query.cityID }
     var filters: EventFilters { query.filters }
-    var isAreaSearch: Bool { query.bounds != nil && query.near == nil }
     var isNearSearch: Bool { query.near != nil }
+    /// Center of the searched area; People shows the city closest to it.
+    var areaCenter: CLLocationCoordinate2D? {
+        query.bounds.map { CLLocationCoordinate2D(latitude: $0.centerLat, longitude: $0.centerLng) }
+    }
+
+    /// The area searched around a spot the map moves to: twice what the map shows.
+    static func area(around center: CLLocationCoordinate2D) -> MapBounds {
+        MapBounds(centerLat: center.latitude, centerLng: center.longitude,
+                  latSpan: EventMapView.citySpan.latitudeDelta, lngSpan: EventMapView.citySpan.longitudeDelta).scaled(2)
+    }
 
     var selectedEvent: EventSummary? {
         guard let selectedEventID else { return nil }
@@ -70,29 +80,25 @@ final class DiscoverModel {
 
     // MARK: - Changing the query
 
-    /// Drops a saved city that is no longer browsable.
-    func validateCity(in cities: [City]) {
-        guard !cities.isEmpty, !cities.contains(where: { $0.id == query.cityID }) else { return }
-        selectCity(cities.first { $0.id == Self.defaultCityID }?.id ?? cities[0].id)
+    /// At start the map stands on the user when location is already allowed (never asks here).
+    func placeAtUser() async {
+        guard !isPlaced, location.isAuthorized,
+              let coordinate = try? await location.currentLocation(), !isPlaced else { return }
+        isPlaced = true
+        move(to: coordinate)
     }
 
-    /// Until the member picks a city themselves, Discover follows their home city.
-    func useHomeCity(_ id: String?) {
-        guard let id, defaults.string(forKey: Self.cityKey) == nil, id != query.cityID else { return }
-        selectCity(id, remember: false)
+    /// Otherwise on the member's home city, until the map shows the user or they move it.
+    func useHomeCity(_ city: City?) {
+        guard !isPlaced, let city else { return }
+        move(to: CLLocationCoordinate2D(latitude: city.location.lat, longitude: city.location.lng))
     }
 
-    /// A new city resets the map area and the distance search, which belong to the old place.
-    func selectCity(_ id: String) {
-        selectCity(id, remember: true)
-    }
-
-    private func selectCity(_ id: String, remember: Bool) {
-        if remember { defaults.set(id, forKey: Self.cityKey) }
-        var next = EventQuery(cityID: id, filters: query.filters)
-        next.filters.radiusKm = nil
-        pendingBounds = nil
+    private func move(to coordinate: CLLocationCoordinate2D) {
+        center = coordinate
         recenterToken += 1
+        var next = query
+        next.bounds = Self.area(around: coordinate)
         apply(next)
     }
 
@@ -112,14 +118,12 @@ final class DiscoverModel {
             do {
                 let coordinate = try await location.currentLocation()
                 next.near = .init(lat: coordinate.latitude, lng: coordinate.longitude)
-                next.bounds = nil
-                pendingBounds = nil
             } catch {
                 next.filters.radiusKm = nil
                 next.near = nil
                 locationNotice = (error as? LocationFailure) == .denied
-                    ? "Location is off, so results cover the whole city. You can allow it in Settings."
-                    : "Couldn't get your location. Showing the whole city."
+                    ? "Location is off, so results cover the map area. You can allow it in Settings."
+                    : "Couldn't get your location. Showing the map area."
             }
         } else {
             next.near = nil
@@ -127,8 +131,7 @@ final class DiscoverModel {
         apply(next)
     }
 
-    /// "My location": asks for permission if needed and moves the map there. Results stay as
-    /// they are; the map then offers "Search this area" when it shows a new place.
+    /// "My location": asks for permission if needed, moves the map there and searches around.
     func locateMe() async {
         // The open card belongs to a game the map is about to leave.
         selectedEventID = nil
@@ -136,7 +139,11 @@ final class DiscoverModel {
             let coordinate = try await location.currentLocation()
             locationNotice = nil
             showsUserLocation = true
+            isPlaced = true
             userFocus = MapFocus(id: (userFocus?.id ?? 0) + 1, coordinate: coordinate)
+            var next = query
+            next.bounds = Self.area(around: coordinate)
+            apply(next)
         } catch {
             locationNotice = (error as? LocationFailure) == .denied
                 ? "Location is off. You can allow it in Settings."
@@ -144,45 +151,29 @@ final class DiscoverModel {
         }
     }
 
-    func searchPendingArea() {
-        guard let pendingBounds else { return }
-        var next = query
-        next.bounds = pendingBounds
-        next.near = nil
-        next.filters.radiusKm = nil
-        self.pendingBounds = nil
-        apply(next)
-    }
-
-    /// Back to the whole city (clears both the map area and the distance).
+    /// Back from "within N km of you" to the map area.
     func clearArea() {
         var next = query
-        next.bounds = nil
         next.near = nil
         next.filters.radiusKm = nil
-        pendingBounds = nil
-        recenterToken += 1
         apply(next)
     }
 
-    /// "Clear filters" from the no-results state: every filter, sport and area back to default.
+    /// "Clear filters" from the no-results state: every filter, sport and distance back to default.
     func clearAll() {
         locationNotice = nil
-        pendingBounds = nil
-        if query.bounds != nil || query.near != nil { recenterToken += 1 }
-        apply(EventQuery(cityID: query.cityID))
+        apply(EventQuery(bounds: query.bounds))
     }
 
-    /// Offers "Search this area" only when the map shows places the current results may miss:
-    /// outside the area already searched, or anywhere when the city answer was capped at 200.
-    /// Zooming in or tapping a cluster never needs a new search.
+    /// The map stopped moving. Searches again when it shows places outside the searched area, or
+    /// anywhere when that answer was capped at 200. A distance search ignores the map.
     func mapRegionChanged(to bounds: MapBounds) {
-        let needsSearch = if let searched = query.bounds {
-            !searched.contains(bounds)
-        } else {
-            mapCapped
-        }
-        pendingBounds = needsSearch ? bounds : nil
+        isPlaced = true
+        guard query.near == nil else { return }
+        if let searched = query.bounds, searched.contains(bounds), !mapCapped { return }
+        var next = query
+        next.bounds = bounds.scaled(2)
+        apply(next)
     }
 
     private func apply(_ next: EventQuery) {

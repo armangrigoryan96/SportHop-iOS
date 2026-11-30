@@ -31,7 +31,7 @@ struct PeopleSection: View {
 
     @ViewBuilder
     private var ownSetting: some View {
-        if session.me?.people?.visible != true {
+        if session.me?.people?.visible == false {
             NavigationLink { PeopleSettingsView() } label: {
                 HStack(spacing: Theme.Spacing.medium) {
                     Image(systemName: "eye.slash")
@@ -39,7 +39,7 @@ struct PeopleSection: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.tiny) {
                         Text("You're not shown here")
                             .font(Theme.Fonts.headline)
-                        Text("Turn on People so others in the city can find you.")
+                        Text("Show yourself so others in the city can find you.")
                             .font(Theme.Fonts.caption)
                             .foregroundStyle(Theme.Colors.textMuted)
                     }

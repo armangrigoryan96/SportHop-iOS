@@ -7,6 +7,7 @@ enum EventMessages {
         switch (code, field) {
         case ("length", "title"): return "Title: 5 to 80 characters."
         case ("length", "description"): return "Write at least 20 characters."
+        case ("full", "host_plays"): return "No place is free for you. Add a place first."
         default: return generic(code)
         }
     }
@@ -47,7 +48,7 @@ enum EventMessages {
         case .conflict("EVENT_STARTED"): "The event has started and can't be edited."
         case .conflict("EVENT_CANCELLED"): "This event was cancelled."
         case .conflict("EVENT_ENDED"): "This event has already ended."
-        case .forbidden("PROFILE_INCOMPLETE"): "Complete your profile, including a photo, to host events."
+        case .forbidden("PROFILE_INCOMPLETE"): "Complete your profile to host events."
         case .rateLimited: "You've reached a limit: up to 5 published events a day and 20 drafts."
         case .notFound: "This event isn't available any more."
         case .some(let apiError): AuthMessages.message(for: apiError)

@@ -1,72 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// A message typed here and not stored yet. Kept on disk until sent or discarded, so it survives
-/// the app closing; every retry goes back to the server, which rechecks membership.
-struct OutgoingMessage: Codable, Equatable, Identifiable, Sendable {
-    /// Also the `client_message_id`, so a retry never creates a second copy.
-    let id: String
-    let text: String
-    let createdAt: Date
-    var failed: Bool
-}
-
-/// The chat list and each conversation as last seen online, in the account's private cache folder
-/// (removed on sign-out). A conversation is dropped as soon as access ends.
-struct ChatCache: Sendable {
-    struct Conversation: Codable, Equatable, Sendable {
-        var messages: [ChatMessage]
-        var outgoing: [OutgoingMessage]
-        var savedAt: Date
-    }
-
-    struct List: Codable, Equatable, Sendable {
-        let chats: [ChatSummary]
-        let savedAt: Date
-    }
-
-    /// The newest messages kept per chat.
-    static let keptMessages = 100
-
-    var directory: URL = PrivateDataRegistry.privateCacheDirectory.appending(path: "chat")
-
-    private func url(_ name: String) -> URL { directory.appending(path: "\(name).json") }
-
-    func saveList(_ chats: [ChatSummary], at date: Date = .now) {
-        write(List(chats: chats, savedAt: date), to: url("chats"))
-    }
-
-    func loadList() -> List? { read(url("chats")) }
-
-    func save(_ conversation: Conversation, eventID: String) {
-        var trimmed = conversation
-        trimmed.messages = Array(conversation.messages.suffix(Self.keptMessages))
-        write(trimmed, to: url("event-\(eventID)"))
-    }
-
-    func load(eventID: String) -> Conversation? { read(url("event-\(eventID)")) }
-
-    func remove(eventID: String) {
-        try? FileManager.default.removeItem(at: url("event-\(eventID)"))
-    }
-
-    func removeAll() {
-        try? FileManager.default.removeItem(at: directory)
-    }
-
-    private func write<Value: Encodable>(_ value: Value, to url: URL) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? data.write(to: url, options: [.atomic, .completeFileProtection])
-    }
-
-    private func read<Value: Decodable>(_ url: URL) -> Value? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(Value.self, from: data)
-    }
-}
-
-/// One event chat: stored messages by server sequence, local pending ones after them, paging
+/// One event chat, or the private chat between the host and one member (`memberID`): stored
+/// messages by server sequence, local pending ones after them, paging
 /// back in time and catching up after a gap. Losing access (404) clears everything at once.
 @MainActor
 @Observable
@@ -81,6 +17,8 @@ final class ConversationModel {
     }
 
     let eventID: String
+    /// The member of a private chat with the host; nil for the event chat.
+    let memberID: String?
     private(set) var status: Status = .loading
     private(set) var messages: [ChatMessage] = []
     private(set) var outgoing: [OutgoingMessage] = []
@@ -102,11 +40,12 @@ final class ConversationModel {
     /// Called when a message fails to send, for the release metrics.
     @ObservationIgnored var onSendFailed: (() -> Void)?
 
-    init(eventID: String, service: ChatService, cache: ChatCache = ChatCache()) {
+    init(eventID: String, memberID: String? = nil, service: ChatService, cache: ChatCache = ChatCache()) {
         self.eventID = eventID
+        self.memberID = memberID
         self.service = service
         self.cache = cache
-        if let saved = cache.load(eventID: eventID) {
+        if let saved = cache.load(eventID: cacheKey) {
             messages = saved.messages
             outgoing = saved.outgoing.map { var item = $0; item.failed = true; return item }
             cachedAt = saved.savedAt
@@ -116,11 +55,14 @@ final class ConversationModel {
 
     var lastSequence: Int64 { messages.last?.sequence ?? 0 }
 
+    /// Saved copies of private chats sit next to the event chat's.
+    private var cacheKey: String { memberID.map { "\(eventID)-\($0)" } ?? eventID }
+
     /// The latest page from the server replaces what is on screen, so deletions and blocks made
     /// meanwhile show the same everywhere.
     func refresh() async {
         do {
-            let page = try await service.messages(eventID: eventID, .latest)
+            let page = try await service.messages(eventID: eventID, memberID: memberID, .latest)
             messages = page.messages
             olderCursor = page.nextCursor
             hasOlder = page.nextCursor != nil
@@ -144,7 +86,7 @@ final class ConversationModel {
         do {
             var after = lastSequence
             while true {
-                let page = try await service.messages(eventID: eventID, .after(after))
+                let page = try await service.messages(eventID: eventID, memberID: memberID, .after(after))
                 merge(page.messages)
                 guard let next = page.nextCursor, next > after else { break }
                 after = next
@@ -164,7 +106,7 @@ final class ConversationModel {
         isLoadingOlder = true
         defer { isLoadingOlder = false }
         do {
-            let page = try await service.messages(eventID: eventID, .before(cursor))
+            let page = try await service.messages(eventID: eventID, memberID: memberID, .before(cursor))
             merge(page.messages)
             olderCursor = page.nextCursor
             hasOlder = page.nextCursor != nil
@@ -198,7 +140,9 @@ final class ConversationModel {
     }
 
     func loadMuted() async {
-        if let chat = try? await service.chats().first(where: { $0.eventID == eventID }) { muted = chat.muted }
+        if let chat = try? await service.chats().first(where: { $0.eventID == eventID && $0.threadMemberID == nil }) {
+            muted = chat.muted
+        }
     }
 
     func setMuted(_ value: Bool) async -> Bool {
@@ -218,6 +162,7 @@ final class ConversationModel {
         switch signal {
         case .message(let id) where id == eventID: await catchUp()
         case .removed(let id, let messageID) where id == eventID: markRemoved(messageID: messageID)
+        case .changed(let id, let sequence) where id == eventID: await reload(from: sequence)
         case .membership(let id, let status) where id == eventID && status != "accepted": becomeUnavailable()
         case .reconnected: await catchUp()
         default: break
@@ -236,6 +181,47 @@ final class ConversationModel {
             return false
         } catch {
             return false
+        }
+    }
+
+    /// Changes the text of an own message; members see it marked as edited.
+    func edit(_ message: ChatMessage, text: String) async -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, text.count <= 2000 else { return false }
+        do {
+            merge([try await service.edit(messageID: message.id, text: text)])
+            save()
+            return true
+        } catch APIError.notFound {
+            becomeUnavailable()
+            return false
+        } catch {
+            return false
+        }
+    }
+
+    /// Picks the caller's reaction; picking the same one again removes it.
+    func react(_ message: ChatMessage, emoji: String) async {
+        do {
+            merge([try await service.react(messageID: message.id, emoji: message.myReaction == emoji ? nil : emoji)])
+            save()
+        } catch APIError.notFound {
+            becomeUnavailable()
+        } catch {
+            // Nothing changed; tapping again retries.
+        }
+    }
+
+    /// An edit or a reaction on a message already on screen: reload from it.
+    private func reload(from sequence: Int64) async {
+        guard status == .ready, cachedAt == nil, messages.contains(where: { $0.sequence == sequence }) else { return }
+        do {
+            merge(try await service.messages(eventID: eventID, memberID: memberID, .after(sequence - 1)).messages)
+            save()
+        } catch APIError.notFound {
+            becomeUnavailable()
+        } catch {
+            // The next refresh shows it.
         }
     }
 
@@ -271,13 +257,13 @@ final class ConversationModel {
         sendErrors = [:]
         hasOlder = false
         olderCursor = nil
-        cache.remove(eventID: eventID)
+        cache.remove(eventID: cacheKey)
     }
 
     private func deliver(_ id: String) async {
         guard let pending = outgoing.first(where: { $0.id == id }) else { return }
         do {
-            let stored = try await service.send(eventID: eventID, text: pending.text, clientMessageID: pending.id)
+            let stored = try await service.send(eventID: eventID, memberID: memberID, text: pending.text, clientMessageID: pending.id)
             outgoing.removeAll { $0.id == id }
             merge([stored])
             save()
@@ -299,7 +285,7 @@ final class ConversationModel {
         let latest = lastSequence
         guard latest > markedRead else { return }
         markedRead = latest
-        try? await service.markRead(eventID: eventID, through: latest)
+        try? await service.markRead(eventID: eventID, memberID: memberID, through: latest)
     }
 
     /// Adds or replaces by ID, keeping server order.
@@ -319,7 +305,7 @@ final class ConversationModel {
 
     private func save() {
         guard status != .unavailable else { return }
-        cache.save(.init(messages: messages, outgoing: outgoing, savedAt: cachedAt ?? .now), eventID: eventID)
+        cache.save(.init(messages: messages, outgoing: outgoing, savedAt: cachedAt ?? .now), eventID: cacheKey)
     }
 }
 
@@ -355,14 +341,15 @@ final class ChatListModel {
         }
     }
 
+    /// Unread messages for the Chat tab badge; muted chats don't count.
+    var unreadTotal: Int {
+        chats.filter { !$0.muted }.reduce(0) { $0 + $1.unreadCount }
+    }
+
     /// Opening a chat reads it through its latest message.
-    func markOpened(_ eventID: String) {
-        guard let index = chats.firstIndex(where: { $0.eventID == eventID }) else { return }
-        let chat = chats[index]
-        chats[index] = ChatSummary(
-            eventID: chat.eventID, title: chat.title, sportID: chat.sportID, cityID: chat.cityID, startAt: chat.startAt,
-            endAt: chat.endAt, timezone: chat.timezone, phase: chat.phase, role: chat.role, readOnly: chat.readOnly,
-            availableUntil: chat.availableUntil, lastActivityAt: chat.lastActivityAt, lastSequence: chat.lastSequence,
-            lastReadSequence: chat.lastSequence, unreadCount: 0, muted: chat.muted)
+    func markOpened(_ id: String) {
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        chats[index].lastReadSequence = chats[index].lastSequence
+        chats[index].unreadCount = 0
     }
 }

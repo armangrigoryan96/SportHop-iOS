@@ -65,7 +65,7 @@ struct EventActionBar: View {
         switch event.viewer.action {
         case .signIn: Primary(title: "Sign in to request", action: requestThroughGate)
         case .completeProfile: Primary(title: "Complete profile", action: requestThroughGate)
-        case .request: Primary(title: "Request to join", action: onRequest)
+        case .request: Primary(title: event.autoAccept == true ? "Join" : "Request to join", action: onRequest)
         case .joinWaitlist: Primary(title: "Join waitlist", action: onRequest)
         case .openChat: Primary(title: "Open chat", action: onOpenChat)
         case .manage: nil

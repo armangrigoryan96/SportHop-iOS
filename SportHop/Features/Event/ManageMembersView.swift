@@ -10,6 +10,7 @@ struct ManageMembersView: View {
     let onChanged: () -> Void
 
     @Environment(\.membershipService) private var service
+    @Environment(AuthSession.self) fileprivate var session
     @Environment(\.eventService) private var eventService
     @State private var requests: JoinRequestList?
     @State private var roster: [EventDetail.Member] = []
@@ -87,7 +88,7 @@ struct ManageMembersView: View {
         Section {
             ForEach(roster.filter { !$0.isHost }) { member in
                 HStack(spacing: Theme.Spacing.small) {
-                    NavigationLink { MemberProfileView(userID: member.userID) } label: {
+                    NavigationLink { MemberProfileView(userID: member.userID, privateChat: chatLink(member.userID)) } label: {
                         HStack(spacing: Theme.Spacing.small) {
                             MemberAvatar(photoID: member.photoID, name: member.displayName, size: 36)
                             Text(verbatim: member.displayName)
@@ -387,5 +388,12 @@ private struct RemoveMemberView: View {
             }
         }
         .interactiveDismissDisabled(isBusy)
+    }
+}
+
+extension ManageMembersView {
+    /// The host writes privately to a player from their profile (ticket 24).
+    fileprivate func chatLink(_ userID: String) -> PrivateChatLink? {
+        event.privateChat(with: userID, myID: session.userID)
     }
 }

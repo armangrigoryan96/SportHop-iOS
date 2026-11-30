@@ -159,8 +159,8 @@ select pg_temp.check(
   'mandatory fields activate the profile');
 select pg_temp.check(api_me() #>> '{data,onboarding,state}' = 'complete', 'onboarding is complete');
 select pg_temp.check(api_me() #>> '{data,onboarding,next_step}' = 'photos', 'optional photo step comes next');
-select pg_temp.check(api_me() #> '{data,participation,missing}' = '["approved_photo"]',
-  'joining/hosting still needs an approved photo');
+select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true',
+  'joining/hosting does not need a photo (ticket 19)');
 select pg_temp.check(api_me() #> '{data,profile,sports}' = '["tennis"]', 'sports are replaced as a set');
 
 select pg_temp.check(
@@ -175,16 +175,16 @@ insert into profile_photos (owner_id, storage_key, slot)
   values ((select id from t where name = 'adult'), 'photos/a/1.jpg', 1);
 select pg_temp.act_as((select id from t where name = 'adult'));
 select pg_temp.check(api_me() #>> '{data,participation,photo_review_pending}' = 'true', 'pending photo is explained');
-select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true', 'a photo in review is enough to take part (SC-10)');
+select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true', 'a photo in review does not block taking part');
 reset role;
 update profile_photos set review_status = 'rejected' where owner_id = (select id from t where name = 'adult');
 select pg_temp.act_as((select id from t where name = 'adult'));
-select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'false'
-    and api_me() #> '{data,participation,missing}' = '["approved_photo"]', 'a rejected photo is not enough');
+select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true'
+    and api_me() #> '{data,participation,missing}' = '[]', 'a rejected photo does not block taking part');
 reset role;
 update profile_photos set review_status = 'approved' where owner_id = (select id from t where name = 'adult');
 select pg_temp.act_as((select id from t where name = 'adult'));
-select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true', 'approved photo makes the user ready');
+select pg_temp.check(api_me() #>> '{data,participation,ready}' = 'true', 'an approved photo keeps the user ready');
 
 -- New terms version -----------------------------------------------------------------------------------------
 reset role;

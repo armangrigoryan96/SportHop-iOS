@@ -39,7 +39,7 @@ $$;
 create function pg_temp.event_json(title text) returns text language sql as $$
   select jsonb_build_object(
     'title', title, 'description', 'Friendly five-a-side, all levels welcome.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', pg_temp.at(30), 'end_at', pg_temp.at(32), 'capacity', 8,
     'event_languages', jsonb_build_array('en'), 'payment_mode', 'free', 'price_minor', 0)::text

@@ -76,9 +76,9 @@ where user_id in (select id from t);
 update profiles p set display_name = initcap(t.name) || ' Person', home_city_id = 'tbilisi', onboarding_state = 'complete'
 from t where p.id = t.id;
 insert into profile_sports select id, 'football' from t;
-insert into profile_languages select id, 'en' from t;
+insert into profile_languages select id, 'en' from t where name <> 'unready';
 insert into profile_photos (owner_id, storage_key, slot, review_status)
-select id, name || '/1', 1, 'approved' from t where name <> 'unready';
+select id, name || '/1', 1, 'approved' from t;
 insert into venues (city_id, name, address, location, source) values
   ('tbilisi', 'Dinamo Arena courts', 'Tsereteli Ave 2', extensions.st_setsrid(extensions.st_makepoint(44.79, 41.73), 4326), 'admin'),
   ('yerevan', 'Republican Stadium', 'Tsitsernakaberd Hwy', extensions.st_setsrid(extensions.st_makepoint(44.50, 40.18), 4326), 'admin');

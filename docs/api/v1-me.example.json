@@ -44,10 +44,8 @@
     },
     "account_state": "active",
     "participation": {
-      "ready": false,
-      "missing": [
-        "approved_photo"
-      ],
+      "ready": true,
+      "missing": [],
       "photo_review_pending": true
     },
     "suggested_display_name": null

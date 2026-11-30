@@ -114,9 +114,18 @@ struct EventPreviewView: View {
                 Label(paymentText, systemImage: "banknote")
             }
             Label(bookingText, systemImage: "calendar.badge.checkmark")
-            Label("Up to \(event.capacity) players, including the host", systemImage: "person.3")
+            if event.hostPlays ?? true {
+                Label("Up to \(event.capacity) players, including the host", systemImage: "person.3")
+            } else {
+                Label("Up to \(event.capacity) players; the host doesn't play", systemImage: "person.3")
+            }
             if event.waitlistEnabled {
                 Label("Waitlist when full", systemImage: "list.number")
+            }
+            if event.autoAccept ?? false {
+                Label("Players join right away", systemImage: "bolt")
+            } else {
+                Label("You accept each request", systemImage: "person.badge.clock")
             }
             if !event.eventLanguages.isEmpty {
                 Label {

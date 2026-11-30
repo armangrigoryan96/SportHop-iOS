@@ -33,7 +33,7 @@ declare id uuid;
 begin
   id := (public.api_event_create(jsonb_build_object(
     'title', 'Football ' || name, 'description', 'Friendly five-a-side, all levels welcome.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', pg_temp.at(hours), 'end_at', pg_temp.at(hours + 2), 'capacity', 8,
     'event_languages', jsonb_build_array('en'), 'payment_mode', 'free', 'price_minor', 0),
@@ -303,8 +303,8 @@ reset role;
 select pg_temp.say('ann', 'game', 'Who brings the ball?');
 select pg_temp.say('ann', 'game', 'I can bring one');
 reset role;
-select pg_temp.check(pg_temp.inbox('host', 'game', 'chat_activity') = 1 and pg_temp.chat_jobs('host', 'game') = 1,
-  'messages within a minute: one inbox item and one push');
+select pg_temp.check(pg_temp.inbox('host', 'game', 'chat_activity') = 0 and pg_temp.chat_jobs('host', 'game') = 1,
+  'messages within a minute: one push, no inbox item (ticket 29: the Chat tab counts them)');
 select pg_temp.check((select due_at from outbox where payload->>'type' = 'chat_activity' and payload->>'user_id' = pg_temp.u('host')::text)
     = now() + interval '60 seconds', 'the chat push waits a minute to gather more messages');
 select pg_temp.check(pg_temp.inbox('ann', 'game', 'chat_activity') = 0 and pg_temp.chat_jobs('ann', 'game') = 0,
@@ -328,15 +328,11 @@ set local role service_role;
 select pg_temp.check(public.push_prepare((select id from chat_job))->>'reason' = 'not_eligible',
   'chat already read (open on screen): no push');
 reset role;
-select pg_temp.check((select read_at from notifications where owner_id = pg_temp.u('host') and type = 'chat_activity') is not null,
-  'reading the chat clears its inbox item');
 update outbox set state = 'sent' where id = (select id from chat_job);
 select pg_temp.say('ann', 'game', 'See you there');
 reset role;
-select pg_temp.check(pg_temp.inbox('host', 'game', 'chat_activity') = 1
-    and (select read_at from notifications where owner_id = pg_temp.u('host') and type = 'chat_activity') is null
-    and pg_temp.chat_jobs('host', 'game') = 1,
-  'after reading, a new message makes the same item unread again and queues a push');
+select pg_temp.check(pg_temp.inbox('host', 'game', 'chat_activity') = 0 and pg_temp.chat_jobs('host', 'game') = 1,
+  'after reading, a new message queues a push again');
 select pg_temp.as_('host');
 select public.api_me_update_notification_settings('{"chat_messages": false}');
 reset role;

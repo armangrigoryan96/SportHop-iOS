@@ -238,7 +238,7 @@ actor MockMeService: MeService {
 
         var me: Me {
             let approved = photos.contains { $0.reviewStatus == .approved }
-            let participationMissing = (ageVerified ? [] : ["age_verification"]) + missing + (approved ? [] : ["approved_photo"])
+            let participationMissing = (ageVerified ? [] : ["age_verification"]) + missing
             return Me(
                 id: id, accountState: state,
                 onboarding: .init(nextStep: nextStep, ageVerified: ageVerified, skippedSteps: skipped, profileMissing: missing),

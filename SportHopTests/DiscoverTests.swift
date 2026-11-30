@@ -27,6 +27,9 @@ private actor RecordingEventService: EventService {
 
     func event(id: String) async throws -> EventDetail { throw APIError.notFound }
     func memberProfile(id: String) async throws -> MemberProfile { throw APIError.notFound }
+    func memberGames(id: String, when: ProfileGames.When, cursor: String?) async throws -> ProfileGames {
+        throw APIError.notFound
+    }
 }
 
 @MainActor
@@ -45,7 +48,7 @@ struct EventQueryTests {
     }
 
     @Test func listAndMapSendTheSameFilters() {
-        var query = EventQuery(cityID: "tbilisi")
+        var query = EventQuery()
         query.filters = EventFilters(sportIDs: ["tennis", "football"], fromDay: "2026-11-10", toDay: "2026-11-20",
                                      beginnerOnly: true, language: "ru", price: .paid, availableOnly: true)
         query.bounds = MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 0.1, lngSpan: 0.1)
@@ -60,12 +63,14 @@ struct EventQueryTests {
         #expect(list["bbox"]?.split(separator: ",").count == 4)
     }
 
-    @Test func defaultsSendOnlyTheCity() {
-        #expect(dict(EventQuery(cityID: "yerevan").queryItems(view: .list)) == ["city": "yerevan", "view": "list"])
+    @Test func noCityIsSentOnlyTheMapArea() {
+        let query = EventQuery(bounds: MapBounds(centerLat: 40.18, centerLng: 44.5, latSpan: 0.2, lngSpan: 0.2))
+        let items = dict(query.queryItems(view: .list))
+        #expect(items["city"] == nil && items["view"] == "list" && items["bbox"] != nil && items.count == 2)
     }
 
     @Test func distanceReplacesTheMapArea() {
-        var query = EventQuery(cityID: "tbilisi")
+        var query = EventQuery()
         query.filters.radiusKm = 5
         query.near = .init(lat: 41.7, lng: 44.8)
         query.bounds = MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 0.1, lngSpan: 0.1)
@@ -74,9 +79,9 @@ struct EventQueryTests {
     }
 
     @Test func mapBoundsAreTrimmedToWhatTheServerAccepts() {
-        let bounds = MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 10, lngSpan: 3)
+        let bounds = MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 100, lngSpan: 3)
         #expect(abs((bounds.maxLat - bounds.minLat) - MapBounds.maxSpan) < 1e-9)
-        #expect(abs((bounds.maxLng - bounds.minLng) - MapBounds.maxSpan) < 1e-9)
+        #expect(abs((bounds.maxLng - bounds.minLng) - 3) < 1e-9)
     }
 
     @Test func dayFormatRoundTrips() {
@@ -109,6 +114,16 @@ struct EventSummaryDecodingTests {
         #expect(event.eventTimeZone.identifier == "Asia/Tbilisi")
     }
 
+    /// Ticket 28: a profile game is the same card plus the member's role.
+    @Test func decodesProfileGames() throws {
+        let host = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with: #""spots_left": 3, "role": "host"}"#)
+        let player = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with: #""spots_left": 3, "role": "participant"}"#)
+        let hosted = try #require(try APIClient.decoder.decode(APIEnvelope<[ProfileGames.Game]>.self, from: Data(host.utf8)).data.first)
+        let joined = try #require(try APIClient.decoder.decode(APIEnvelope<[ProfileGames.Game]>.self, from: Data(player.utf8)).data.first)
+        #expect(hosted.isHost && !joined.isHost)
+        #expect(hosted.event.title == "Doubles at Mtatsminda")
+    }
+
     @Test func decodesMemberAvatars() throws {
         let member = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with:
             #""spots_left": 3, "avatars": [{"photo_id": "p1", "initial": "N"}, {"photo_id": null, "initial": "D"}]}"#)
@@ -119,40 +134,41 @@ struct EventSummaryDecodingTests {
 
 @MainActor
 struct DiscoverModelTests {
-    private struct Fixture {
-        let model: DiscoverModel
-        let service: RecordingEventService
-        let defaults: UserDefaults
-    }
-
-    private func makeFixture(location: StubLocation = StubLocation(.failure(.denied))) -> Fixture {
-        let defaults = UserDefaults(suiteName: "discover-tests-\(UUID().uuidString)")!
-        let service = RecordingEventService()
-        return Fixture(model: DiscoverModel(service: service, location: location, defaults: defaults), service: service, defaults: defaults)
-    }
-
     private func makeModel(location: StubLocation = StubLocation(.failure(.denied))) -> (DiscoverModel, RecordingEventService) {
-        let fixture = makeFixture(location: location)
-        return (fixture.model, fixture.service)
+        let service = RecordingEventService()
+        return (DiscoverModel(service: service, location: location), service)
     }
 
-    @Test func firstRunDefaultsToTbilisiAndRemembersTheCity() async {
-        let fixture = makeFixture()
-        #expect(fixture.model.cityID == "tbilisi")
-        fixture.model.selectCity("yerevan")
-        #expect(fixture.defaults.string(forKey: DiscoverModel.cityKey) == "yerevan")
-        let reopened = DiscoverModel(service: RecordingEventService(), location: StubLocation(.failure(.denied)),
-                                     defaults: fixture.defaults)
-        #expect(reopened.cityID == "yerevan")
+    private func city(_ id: String, lat: Double, lng: Double) throws -> City {
+        let json = """
+        {"id": "\(id)", "names": {"en": "\(id)"}, "country_code": "GE", "timezone": "Asia/Tbilisi", "currency": "GEL",
+         "location": {"lat": \(lat), "lng": \(lng)}, "browsing_enabled": true, "publishing_enabled": true}
+        """
+        return try JSONDecoder().decode(City.self, from: Data(json.utf8))
     }
 
-    @Test func homeCityIsUsedUntilTheMemberPicksOne() async {
-        let fixture = makeFixture()
-        fixture.model.useHomeCity("yerevan")
-        #expect(fixture.model.cityID == "yerevan" && fixture.defaults.string(forKey: DiscoverModel.cityKey) == nil)
-        fixture.model.selectCity("tbilisi")
-        fixture.model.useHomeCity("yerevan")
-        #expect(fixture.model.cityID == "tbilisi")
+    @Test func startsOnTbilisiThenTheHomeCityUntilTheMapMoves() throws {
+        let (model, _) = makeModel()
+        #expect(abs(model.areaCenter!.latitude - 41.7151) < 1e-6)
+        model.useHomeCity(try city("yerevan", lat: 40.18, lng: 44.51))
+        #expect(abs(model.areaCenter!.latitude - 40.18) < 1e-6 && model.recenterToken == 1)
+        model.mapRegionChanged(to: MapBounds(centerLat: 43, centerLng: 41, latSpan: 0.1, lngSpan: 0.1))
+        model.useHomeCity(try city("tbilisi", lat: 41.7, lng: 44.8))
+        #expect(abs(model.areaCenter!.latitude - 43) < 1e-6, "the map the user moved stays")
+    }
+
+    @Test func startsOnTheUserWhenLocationIsAllowed() async {
+        let (model, _) = makeModel(location: StubLocation(.success(.init(latitude: 40.18, longitude: 44.51))))
+        await model.placeAtUser()
+        #expect(abs(model.center.latitude - 40.18) < 1e-6 && abs(model.areaCenter!.latitude - 40.18) < 1e-6)
+    }
+
+    @Test func nearestCityIsWithinTheEventRadius() throws {
+        let cities = [try city("tbilisi", lat: 41.7151, lng: 44.8271), try city("yerevan", lat: 40.1792, lng: 44.4991)]
+        #expect(City.nearest(to: 40.2, 44.52, in: cities, within: City.eventRadiusMeters)?.id == "yerevan")
+        #expect(City.nearest(to: 41.69, 44.8, in: cities, within: City.eventRadiusMeters)?.id == "tbilisi")
+        #expect(City.nearest(to: 43.0, 41.0, in: cities, within: City.eventRadiusMeters) == nil, "Batumi is not open")
+        #expect(City.nearest(to: 43.0, 41.0, in: cities)?.id == "tbilisi", "People use the closest city anyway")
     }
 
     @Test func switchingTabsKeepsFiltersAndQueriesMatch() async {
@@ -168,45 +184,38 @@ struct DiscoverModelTests {
         #expect(map != nil && map == list)
     }
 
-    @Test func cityChangeResetsMapAreaAndDistance() async {
-        let (model, service) = makeModel(location: StubLocation(.success(.init(latitude: 41.7, longitude: 44.8))))
-        await service.setCapped(true)
-        await model.loadIfNeeded()
-        model.mapRegionChanged(to: MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 0.1, lngSpan: 0.1))
-        model.searchPendingArea()
-        #expect(model.isAreaSearch)
-        model.selectCity("yerevan")
-        #expect(model.query.bounds == nil && model.query.near == nil && !model.isAreaSearch)
-
-        await model.applyFilters(EventFilters(beginnerOnly: true, radiusKm: 5))
-        #expect(model.isNearSearch)
-        model.selectCity("tbilisi")
-        #expect(model.query.near == nil && model.filters.radiusKm == nil && model.filters.beginnerOnly)
-    }
-
-    @Test func searchThisAreaOnlyWhenTheMapShowsUnsearchedPlaces() async {
+    @Test func movingTheMapLoadsGamesThereOnlyWhenNeeded() async {
         let (model, service) = makeModel()
         await model.loadIfNeeded()
-        let area = MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 0.1, lngSpan: 0.1)
-        model.mapRegionChanged(to: area)
-        #expect(model.pendingBounds == nil, "the whole city is already on the map")
+        let searched = model.query.bounds!
+        model.mapRegionChanged(to: MapBounds(centerLat: searched.centerLat, centerLng: searched.centerLng, latSpan: 0.05, lngSpan: 0.05))
+        #expect(model.query.bounds == searched, "zooming in stays inside the searched area")
+
+        model.mapRegionChanged(to: MapBounds(centerLat: 40.18, centerLng: 44.5, latSpan: 0.14, lngSpan: 0.14))
+        #expect(model.query.bounds!.contains(MapBounds(centerLat: 40.18, centerLng: 44.5, latSpan: 0.14, lngSpan: 0.14)),
+                "panning to Yerevan searches there")
+        await model.loadIfNeeded()
+        #expect(await service.mapQueries.count == 2)
 
         await service.setCapped(true)
         await model.reload()
-        model.mapRegionChanged(to: area)
-        #expect(model.pendingBounds == area, "capped results may miss events here")
-        model.searchPendingArea()
-        #expect(model.pendingBounds == nil)
-
-        model.mapRegionChanged(to: MapBounds(centerLat: 41.7, centerLng: 44.8, latSpan: 0.03, lngSpan: 0.03))
-        #expect(model.pendingBounds == nil, "zooming in stays inside the searched area")
-        model.mapRegionChanged(to: MapBounds(centerLat: 41.705, centerLng: 44.805, latSpan: 0.1, lngSpan: 0.1))
-        #expect(model.pendingBounds == nil, "a small drag isn't a new area")
-        model.mapRegionChanged(to: MapBounds(centerLat: 41.8, centerLng: 44.8, latSpan: 0.1, lngSpan: 0.1))
-        #expect(model.pendingBounds != nil, "panning away offers a new search")
+        let capped = model.query.bounds!
+        model.mapRegionChanged(to: MapBounds(centerLat: 40.18, centerLng: 44.5, latSpan: 0.05, lngSpan: 0.05))
+        #expect(model.query.bounds != capped, "capped results may miss games, so zooming in searches again")
     }
 
-    @Test func deniedLocationFallsBackToTheCity() async {
+    @Test func distanceSearchIgnoresTheMapAndClearsBackToIt() async {
+        let (model, _) = makeModel(location: StubLocation(.success(.init(latitude: 41.7, longitude: 44.8))))
+        await model.applyFilters(EventFilters(beginnerOnly: true, radiusKm: 5))
+        #expect(model.isNearSearch)
+        let bounds = model.query.bounds
+        model.mapRegionChanged(to: MapBounds(centerLat: 40.18, centerLng: 44.5, latSpan: 0.1, lngSpan: 0.1))
+        #expect(model.query.bounds == bounds)
+        model.clearArea()
+        #expect(model.query.near == nil && model.filters.radiusKm == nil && model.filters.beginnerOnly && model.query.bounds != nil)
+    }
+
+    @Test func deniedLocationFallsBackToTheMapArea() async {
         let (model, _) = makeModel()
         await model.applyFilters(EventFilters(radiusKm: 10))
         #expect(model.filters.radiusKm == nil && model.query.near == nil)
@@ -260,9 +269,46 @@ struct EventDetailDecodingTests {
         #expect(event.viewer.action == .cancelled)
     }
 
+    /// Ticket 30: guests get the numbers, members the sides too.
+    @Test func decodesScore() throws {
+        let scored = Self.guestJSON.replacingOccurrences(
+            of: #""participant_count":3"#,
+            with: #""participant_count":3,"score":{"sets":[[6,3],[4,6],[7,5]],"winner":"a","side_a":["h1"],"side_b":["u2"]}"#)
+        let score = try #require(try APIClient.decoder.decode(APIEnvelope<EventDetail>.self, from: Data(scored.utf8)).data.score)
+        #expect(score.text == "6-3 4-6 7-5")
+        #expect(score.winner == .sideA && score.sideB == ["u2"])
+        let guest = try APIClient.decoder.decode(APIEnvelope<EventDetail>.self, from: Data(Self.guestJSON.utf8)).data
+        #expect(guest.score == nil)
+    }
+
     @Test func translationIsOfferedOnlyForAnotherLanguage() {
         let ru = Locale(identifier: "ru")
         #expect(TextLanguage.differs("Friendly football after work, all levels welcome", from: ru))
         #expect(!TextLanguage.differs("Дружеский футбол после работы, приходите все", from: ru))
+    }
+}
+
+/// Ticket 27: Google and Yandex links point at the event's coordinates (Yandex wants lng,lat).
+struct MapAppTests {
+    @Test func linksOpenTheAppFirstThenTheWebsite() {
+        let place = CLLocationCoordinate2D(latitude: 40.18, longitude: 44.51)
+        #expect(MapApp.google.urls(for: place).map(\.absoluteString) == [
+            "comgooglemaps://?q=40.18,44.51&center=40.18,44.51&zoom=16",
+            "https://www.google.com/maps/search/?api=1&query=40.18,44.51",
+        ])
+        #expect(MapApp.yandex.urls(for: place).map(\.absoluteString) == [
+            "yandexmaps://maps.yandex.ru/?pt=44.51,40.18&z=16&l=map",
+            "https://yandex.com/maps/?pt=44.51,40.18&z=16&l=map",
+        ])
+        #expect(MapApp.apple.urls(for: place).isEmpty)
+    }
+}
+
+/// Names under the court places: "First L", but a non-name last part stays whole.
+struct CourtNameTests {
+    @Test func shortensOnlyRealLastNames() {
+        #expect(ParticipantsCourt.shortName("Sergei Lebedev") == "Sergei L")
+        #expect(ParticipantsCourt.shortName("Ani (demo)") == "Ani (demo)")
+        #expect(ParticipantsCourt.shortName("Ani") == "Ani")
     }
 }

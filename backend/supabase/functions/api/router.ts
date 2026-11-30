@@ -5,6 +5,7 @@
 // checks the session, parses the request, calls the function and maps its result to HTTP.
 
 import { cleanJpeg } from "./jpeg.ts";
+import { decryptDeep, encryptText } from "./message_crypto.ts";
 
 /** `storage` tells this layer which files to touch; it never reaches the client. */
 export type RpcResult = { data?: unknown; error?: RpcError; storage?: StorageHint };
@@ -24,6 +25,8 @@ export interface Backend {
   photos: PhotoStorage;
   /** Origins of the moderator web site, allowed to call /v1/admin/... from a browser. */
   adminOrigins?: string[];
+  /** Ticket 26: encrypts chat texts before they reach the database. Without it nobody can post. */
+  messageKey?: CryptoKey;
 }
 
 export interface PhotoStorage {
@@ -113,6 +116,19 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
     return fromRpc(ctx, await ctx.backend.rpc("api_profile", { p_profile_id: profile[1] }, session.token));
+  }
+
+  // Ticket 28: the member's upcoming and past games.
+  const games = path.match(new RegExp(`^/v1/profiles/(${UUID})/games$`, "i"));
+  if (games && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    const result = await ctx.backend.rpc("api_profile_games", {
+      p_profile_id: games[1], p_when: params.get("when"), p_cursor: params.get("cursor"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
   }
 
   // People in a city (ticket 14): opt-in setting, the list, and inviting someone to your event.
@@ -291,6 +307,21 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     }, session.token));
   }
 
+  // Ticket 30: the host's score after the end. The database checks sets and sides.
+  const score = path.match(new RegExp(`^/v1/events/(${UUID})/score$`, "i"));
+  if (score && (method === "PUT" || method === "DELETE")) {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    if (method === "DELETE") {
+      return fromRpc(ctx, await ctx.backend.rpc("api_event_score_delete", { p_event_id: score[1] }, session.token));
+    }
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_event_score_set", {
+      p_event_id: score[1], p_sets: body.sets ?? null, p_side_a: body.side_a ?? null, p_side_b: body.side_b ?? null,
+    }, session.token));
+  }
+
   const feedback = path.match(new RegExp(`^/v1/events/(${UUID})/feedback$`, "i"));
   if (feedback && method === "POST") {
     const session = await requireSession(ctx);
@@ -334,11 +365,16 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
       }
       cursors[name] = value === null ? null : Number(value);
     }
+    // Ticket 24: member picks a private chat between the host and that member.
+    const member = params.get("member");
+    if (member !== null && !new RegExp(`^${UUID}$`, "i").test(member)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid member", field_errors: { member: "invalid" } });
+    }
     const result = await ctx.backend.rpc("api_event_messages", {
-      p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after,
+      p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after, p_member: member,
     }, session.token);
     if (result.error) return errorResponse(ctx, result.error);
-    return json(ctx, 200, result);
+    return json(ctx, 200, await decryptDeep(ctx.backend.messageKey, result));
   }
 
   if (messages && method === "POST") {
@@ -351,8 +387,13 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     if (!clientId) {
       return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "client_message_id must be a UUID", field_errors: { client_message_id: "invalid" } });
     }
+    const member = memberID(ctx, body);
+    if (member instanceof Response) return member;
+    const text = typeof body.text === "string" ? body.text : null;
+    const sealed = await sealText(ctx, text);
+    if (sealed instanceof Response) return sealed;
     return fromRpc(ctx, await ctx.backend.rpc("api_event_message_send", {
-      p_event_id: messages[1], p_text: typeof body.text === "string" ? body.text : null, p_client_id: clientId,
+      p_event_id: messages[1], p_text: text, p_client_id: clientId, p_member: member, p_body: sealed,
     }, session.token));
   }
 
@@ -361,6 +402,34 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
     return fromRpc(ctx, await ctx.backend.rpc("api_message_delete", { p_message_id: message[1] }, session.token));
+  }
+
+  // Ticket 25: editing an own message and reacting to any message.
+  if (message && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    const text = typeof body.text === "string" ? body.text : null;
+    const sealed = await sealText(ctx, text);
+    if (sealed instanceof Response) return sealed;
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_edit", {
+      p_message_id: message[1], p_text: text, p_body: sealed,
+    }, session.token));
+  }
+
+  const reaction = path.match(new RegExp(`^/v1/messages/(${UUID})/reaction$`, "i"));
+  if (reaction && method === "PUT") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (body.emoji !== null && typeof body.emoji !== "string") {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "emoji must be a string or null", field_errors: { emoji: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_react", {
+      p_message_id: reaction[1], p_emoji: body.emoji,
+    }, session.token));
   }
 
   const hide = path.match(new RegExp(`^/v1/messages/(${UUID})/hide$`, "i"));
@@ -381,7 +450,11 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
       if (!Number.isSafeInteger(sequence) || (sequence as number) < 0) {
         return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid last_read_sequence", field_errors: { last_read_sequence: "invalid" } });
       }
-      return fromRpc(ctx, await ctx.backend.rpc("api_chat_read", { p_event_id: chatSetting[1], p_sequence: sequence }, session.token));
+      const member = memberID(ctx, body);
+      if (member instanceof Response) return member;
+      return fromRpc(ctx, await ctx.backend.rpc("api_chat_read", {
+        p_event_id: chatSetting[1], p_sequence: sequence, p_member: member,
+      }, session.token));
     }
     if (typeof body.muted !== "boolean") {
       return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "muted must be true or false", field_errors: { muted: "invalid" } });
@@ -857,9 +930,26 @@ async function readJsonObject(ctx: Context): Promise<Record<string, unknown> | R
   return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Body must be a JSON object" });
 }
 
-function fromRpc(ctx: Context, result: RpcResult): Response {
+/** Optional `member_id` of a private chat (ticket 24): null when missing. */
+function memberID(ctx: Context, body: Record<string, unknown>): string | null | Response {
+  const value = body.member_id;
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string" && new RegExp(`^${UUID}$`, "i").test(value)) return value;
+  return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid member_id", field_errors: { member_id: "invalid" } });
+}
+
+// Responses can carry stored chat texts (messages, report evidence): they leave decrypted.
+async function fromRpc(ctx: Context, result: RpcResult): Promise<Response> {
   if (result.error) return errorResponse(ctx, result.error);
-  return json(ctx, 200, { data: result.data });
+  return json(ctx, 200, { data: await decryptDeep(ctx.backend.messageKey, result.data) });
+}
+
+/** The stored form of a chat text. The database checks the plain text and keeps only this. */
+async function sealText(ctx: Context, text: string | null): Promise<string | null | Response> {
+  if (!ctx.backend.messageKey) {
+    return errorResponse(ctx, { status: 503, code: "TEMPORARILY_UNAVAILABLE", message: "Try again later" });
+  }
+  return text === null ? null : await encryptText(ctx.backend.messageKey, text);
 }
 
 function errorResponse(ctx: Context, error: RpcError): Response {

@@ -7,15 +7,6 @@ enum ProtectedAction: Codable, Equatable {
     case createEvent
     case requestToJoin(eventID: String)
     case openChat(eventID: String)
-
-    /// Hosting and joining also need a photo (approved or in review). The server re-checks on every command;
-    /// this only decides what the app explains before trying.
-    var needsParticipation: Bool {
-        switch self {
-        case .createEvent, .requestToJoin: true
-        case .signIn, .openChat: false
-        }
-    }
 }
 
 /// Runs protected actions right away when the account is ready. Otherwise it remembers the
@@ -58,8 +49,9 @@ final class ProtectedActionGate {
     }
 
     func isSatisfied(_ action: ProtectedAction) -> Bool {
-        guard session.isSignedIn, let me = session.me, me.isOnboardingFinished else { return false }
-        return !action.needsParticipation || me.participation.ready
+        // A photo is optional (ticket 19); the server re-checks everything else on every command.
+        guard session.isSignedIn, let me = session.me else { return false }
+        return me.isOnboardingFinished
     }
 
     /// Call whenever sign-in or onboarding progresses; runs the action once it is allowed.

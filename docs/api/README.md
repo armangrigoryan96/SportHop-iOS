@@ -48,7 +48,7 @@ Example: [`v1-me.example.json`](v1-me.example.json) — real output of the backe
 
 - `onboarding.next_step` — where the app resumes: `age_gate`, `consent_update`, `profile`,
   `photos`, `about`, `done`, `blocked` (under 18).
-- `participation.ready` — may join/host (active account + approved photo); `missing` explains why not.
+- `participation.ready` — may join/host (active account + finished profile; a photo is optional); `missing` explains why not.
 - Never contains DOB, email, provider name or device tokens.
 
 ## `PATCH /v1/me/onboarding` — signed in (SC-02)
@@ -279,9 +279,8 @@ event both stay. `GET /v1/events/:id` → `viewer.blocked_member_present` is tru
 member is accepted there; show a notice. Neither side is told.
 
 **Photo review.** New photos are `review_status: "pending"` until a moderator approves them; until
-then only the owner sees them. A pending photo is enough to join and host
-(`participation.ready`); a `rejected` one is not (`missing: ["approved_photo"]`, the key kept its
-name). `rejection_reason` is `"guidelines"`; show "Not approved" and let the member upload another.
+then only the owner sees them. A photo is optional: joining, hosting and the People list work
+without one (ticket 19), and others see initials instead. `rejection_reason` is `"guidelines"`; show "Not approved" and let the member upload another.
 Photos uploaded before SC-10 stay approved. Reload `/v1/me` when the app comes to the foreground
 and on the profile tab: review happens on the server.
 

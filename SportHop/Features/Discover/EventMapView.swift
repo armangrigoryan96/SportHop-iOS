@@ -10,14 +10,14 @@ struct MapFocus: Equatable {
 }
 
 /// Apple Maps with one bubble per event; nearby bubbles merge into numbered clusters when
-/// zoomed out. Reports user pans so Discover can offer "Search this area".
+/// zoomed out. Reports where the user moved it so Discover can load the games there.
 struct EventMapView: UIViewRepresentable {
     let events: [EventSummary]
     let selectedID: String?
     /// First member photo per event ID, shown on the bubble (signed-in members only).
     let avatars: [String: UIImage]
-    let cityCenter: CLLocationCoordinate2D
-    /// Changes when the map should jump back to the city.
+    let center: CLLocationCoordinate2D
+    /// Changes when the map should jump to `center`.
     let recenterToken: Int
     let userFocus: MapFocus?
     let showsUserLocation: Bool
@@ -52,7 +52,7 @@ struct EventMapView: UIViewRepresentable {
         }
         if coordinator.userFocusID != userFocus?.id, let userFocus {
             coordinator.userFocusID = userFocus.id
-            // Counts as the user's own move, so "Search this area" can follow.
+            // Counts as the user's own move, so the games there load.
             map.setRegion(MKCoordinateRegion(center: userFocus.coordinate, span: EventMapView.userSpan), animated: true)
         }
         coordinator.sync(events, on: map)
@@ -77,7 +77,7 @@ struct EventMapView: UIViewRepresentable {
         func recenter(_ map: MKMapView) {
             recenterToken = parent.recenterToken
             isMovingProgrammatically = true
-            map.setRegion(MKCoordinateRegion(center: parent.cityCenter, span: EventMapView.citySpan), animated: map.window != nil)
+            map.setRegion(MKCoordinateRegion(center: parent.center, span: EventMapView.citySpan), animated: map.window != nil)
         }
 
         func sync(_ events: [EventSummary], on map: MKMapView) {

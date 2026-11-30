@@ -36,7 +36,7 @@ export type PushStore = {
 const KNOWN_TYPES = new Set([
   "join_request", "request_accepted", "request_declined", "request_expired", "member_removed", "member_left",
   "waitlist_place_open", "event_cancelled", "event_updated", "payment_updated", "payment_reported",
-  "chat_activity", "reminder_24h", "reminder_2h", "event_invite",
+  "chat_activity", "reminder_24h", "reminder_2h", "event_invite", "member_joined",
 ]);
 
 export function pushMessage(prepared: Extract<PreparedPush, { deliver: true }>, collapseId: string): PushMessage {

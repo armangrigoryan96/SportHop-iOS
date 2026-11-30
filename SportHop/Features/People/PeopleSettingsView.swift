@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// "Show me in People": off by default. Explains what others see; saves with Save.
+/// "Show me in Who's in town": on by default, in the home city. A stay in another city (with
+/// optional dates) lists you there instead. Explains what others see; saves with Save.
 struct PeopleSettingsView: View {
     @Environment(AuthSession.self) private var session
     @Environment(ConfigStore.self) private var configStore
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    @State private var visible = false
+    @State private var visible = true
+    @State private var isAway = false
     @State private var cityID: String?
     @State private var arrivesLater = false
     @State private var from = Date.now
@@ -16,51 +18,38 @@ struct PeopleSettingsView: View {
     @State private var isSaving = false
     @State private var error: LocalizedStringKey?
 
-    private var cities: [City] { configStore.config?.browsableCities ?? [] }
-    private var cityName: String {
-        cities.first { $0.id == cityID }?.names.name(for: locale) ?? ""
-    }
+    private var homeCityID: String? { session.me?.profile.homeCityID }
+    private var cities: [City] { (configStore.config?.browsableCities ?? []).filter { $0.id != homeCityID } }
 
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $visible) {
-                    Text("Show me in People in \(cityName)")
-                }
+                Toggle("Show me in Who's in town", isOn: $visible)
             } footer: {
                 // swiftlint:disable:next line_length
-                Text("Signed-in members in this city will see your first name, main photo, sports and levels, your dates here and the start of your About. Never your exact location. Blocked members never see you.")
+                Text("Signed-in members in your city will see your first name, main photo, sports and levels, your dates there and the start of your About. Never your exact location. Blocked members never see you.")
             }
 
             if visible {
-                Section("City") {
-                    Picker("City", selection: $cityID) {
-                        ForEach(cities) { city in
-                            Text(verbatim: city.names.name(for: locale)).tag(Optional(city.id))
+                Section {
+                    Toggle("I'm in another city", isOn: $isAway)
+                    if isAway {
+                        Picker("City", selection: $cityID) {
+                            ForEach(cities) { city in
+                                Text(verbatim: city.names.name(for: locale)).tag(Optional(city.id))
+                            }
+                        }
+                        Toggle("I'm arriving later", isOn: $arrivesLater)
+                        if arrivesLater {
+                            DatePicker("Arriving", selection: $from, in: Date.now..., displayedComponents: .date)
+                        }
+                        Toggle("Set a leaving date", isOn: $hasUntil)
+                        if hasUntil {
+                            DatePicker("Here until", selection: $until, in: (arrivesLater ? from : .now)..., displayedComponents: .date)
                         }
                     }
-                }
-
-                Section {
-                    Toggle("I'm arriving later", isOn: $arrivesLater)
-                    if arrivesLater {
-                        DatePicker("Arriving", selection: $from, in: Date.now..., displayedComponents: .date)
-                    }
-                    Toggle("Set a leaving date", isOn: $hasUntil)
-                    if hasUntil {
-                        DatePicker("Here until", selection: $until, in: (arrivesLater ? from : .now)..., displayedComponents: .date)
-                    }
-                } header: {
-                    Text("Dates")
                 } footer: {
-                    Text("You leave the list after your leaving date. Arriving within 30 days shows you as arriving soon.")
-                }
-
-                if session.me?.photos.contains(where: { $0.reviewStatus == .approved }) != true {
-                    Section {
-                        Label("You'll be listed once your photo is approved.", systemImage: "photo")
-                            .foregroundStyle(Theme.Colors.textMuted)
-                    }
+                    Text("Otherwise you're shown in your home city. After the leaving date you're back home.")
                 }
             }
 
@@ -75,7 +64,7 @@ struct PeopleSettingsView: View {
         .foregroundStyle(Theme.Colors.textPrimary)
         .scrollContentBackground(.hidden)
         .background(Theme.Colors.background)
-        .navigationTitle("People")
+        .navigationTitle("Who's in town")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -83,20 +72,24 @@ struct PeopleSettingsView: View {
                     ProgressView()
                 } else {
                     Button("Save") { Task { await save() } }
-                        .disabled(visible && cityID == nil)
+                        .disabled(visible && isAway && cityID == nil)
                 }
             }
         }
         .onAppear(perform: prefill)
+        .onChange(of: isAway) { _, away in
+            if away && cityID == nil { cityID = cities.first?.id }
+        }
         .task { if configStore.config == nil { await configStore.load() } }
     }
 
     private func prefill() {
         guard !didPrefill, let me = session.me else { return }
         didPrefill = true
-        let setting = me.people ?? .off
+        let setting = me.people ?? .shown
         visible = setting.visible
-        cityID = setting.cityID ?? me.profile.homeCityID
+        cityID = setting.cityID.flatMap { $0 == me.profile.homeCityID ? nil : $0 }
+        isAway = cityID != nil
         if let day = setting.from.flatMap(Self.localDate), day > .now {
             arrivesLater = true
             from = day
@@ -112,11 +105,12 @@ struct PeopleSettingsView: View {
         error = nil
         defer { isSaving = false }
         let calendar = Calendar.current
+        let away = visible && isAway
         let setting = PeopleSetting(
             visible: visible,
-            cityID: cityID,
-            from: visible && arrivesLater ? OnboardingPatch.formatDate(from, calendar: calendar) : nil,
-            until: visible && hasUntil ? OnboardingPatch.formatDate(until, calendar: calendar) : nil)
+            cityID: away ? cityID : nil,
+            from: away && arrivesLater ? OnboardingPatch.formatDate(from, calendar: calendar) : nil,
+            until: away && hasUntil ? OnboardingPatch.formatDate(until, calendar: calendar) : nil)
         do {
             try await session.updatePeople(setting)
             NotificationCenter.default.post(name: .peopleSettingChanged, object: nil)

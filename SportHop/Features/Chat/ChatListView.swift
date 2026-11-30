@@ -5,11 +5,9 @@ import SwiftUI
 struct ChatListView: View {
     @Environment(AuthSession.self) private var session
     @Environment(ProtectedActionGate.self) private var gate
-    @Environment(NetworkMonitor.self) private var network
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.chatService) private var service
-    @Environment(\.chatRealtime) private var realtime
-    @State private var model = ChatListModel()
+    /// Owned by RootTabView, which keeps it current for the tab's unread badge (ticket 29).
+    let model: ChatListModel
 
     var body: some View {
         Group {
@@ -41,29 +39,10 @@ struct ChatListView: View {
         .background(Theme.Colors.background)
         .navigationTitle("Chat")
         .navigationDestination(for: ChatRoute.self) { route in
-            ConversationView(eventID: route.eventID, title: route.title)
-                .onAppear { model.markOpened(route.eventID) }
+            ConversationView(eventID: route.eventID, title: route.title, memberID: route.memberID, peerName: route.peerName)
+                .onAppear { model.markOpened(route.eventID + "/" + (route.memberID ?? "")) }
         }
         .onAppear(perform: refresh)
-        // New messages and membership changes update counts and the list while it is open.
-        .task(id: session.userID) {
-            guard let userID = session.userID else { return }
-            for await _ in realtime.signals(eventID: nil, userID: userID) {
-                // A burst of messages costs one reload.
-                try? await Task.sleep(for: .milliseconds(500))
-                await model.load(service)
-            }
-        }
-        .onChange(of: session.userID) { _, userID in
-            model = ChatListModel()
-            if userID != nil { refresh() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { refresh() }
-        }
-        .onChange(of: network.isOnline) { _, online in
-            if online { refresh() }
-        }
     }
 
     private var list: some View {
@@ -79,7 +58,8 @@ struct ChatListView: View {
                 .listRowBackground(Color.clear)
             }
             ForEach(model.chats) { chat in
-                NavigationLink(value: ChatRoute(eventID: chat.eventID, title: chat.title)) {
+                NavigationLink(value: ChatRoute(eventID: chat.eventID, title: chat.title,
+                                                memberID: chat.threadMemberID, peerName: chat.peer?.displayName)) {
                     ChatRow(chat: chat)
                 }
             }
@@ -98,6 +78,9 @@ struct ChatListView: View {
 struct ChatRoute: Hashable {
     let eventID: String
     let title: String?
+    /// Set for a private chat between the host and this member.
+    var memberID: String?
+    var peerName: String?
 }
 
 private struct ChatRow: View {
@@ -106,20 +89,42 @@ private struct ChatRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Spacing.small + Theme.Spacing.tiny) {
-            RoundedRectangle(cornerRadius: Theme.Radius.control)
-                .fill(Theme.Colors.primary.gradient)
-                .frame(width: 48, height: 48)
-                .overlay {
-                    Image(systemName: SportSymbol.name(for: chat.sportID))
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(Theme.Colors.onPrimary)
-                }
-                .accessibilityHidden(true)
+            if let peer = chat.peer {
+                MemberAvatar(photoID: peer.photoID, name: peer.displayName, size: 48)
+                    .accessibilityHidden(true)
+            } else {
+                RoundedRectangle(cornerRadius: Theme.Radius.control)
+                    .fill(Theme.Colors.primary.gradient)
+                    .frame(width: 48, height: 48)
+                    .overlay {
+                        Image(systemName: SportSymbol.name(for: chat.sportID))
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(Theme.Colors.onPrimary)
+                    }
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: Theme.Spacing.tiny) {
-                Text(verbatim: chat.title)
-                    .font(Theme.Fonts.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                    .lineLimit(2)
+                if let peer = chat.peer {
+                    HStack(spacing: Theme.Spacing.tiny) {
+                        Image(systemName: "lock.fill")
+                            .font(Theme.Fonts.caption)
+                            .foregroundStyle(Theme.Colors.textMuted)
+                            .accessibilityLabel(Text("Private chat"))
+                        Text(verbatim: peer.displayName)
+                            .font(Theme.Fonts.headline)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .lineLimit(1)
+                    }
+                    Text(verbatim: chat.title)
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.textMuted)
+                        .lineLimit(1)
+                } else {
+                    Text(verbatim: chat.title)
+                        .font(Theme.Fonts.headline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .lineLimit(2)
+                }
                 Text(verbatim: EventTimeFormatter.format(
                     start: chat.startAt, end: chat.endAt, eventTimeZone: chat.eventTimeZone, locale: locale).venueLocal)
                     .font(Theme.Fonts.caption)
@@ -160,7 +165,7 @@ private struct ChatRow: View {
 #if DEBUG
 #Preview {
     let session = AuthSession()
-    NavigationStack { ChatListView() }
+    NavigationStack { ChatListView(model: ChatListModel()) }
         .environment(session)
         .environment(ProtectedActionGate(session: session))
         .environment(NetworkMonitor(isOnline: true))

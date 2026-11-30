@@ -34,6 +34,10 @@ struct HostEvent: Decodable, Equatable, Identifiable, Sendable {
     let currency: String?
     let cancellationNote: String
     let waitlistEnabled: Bool
+    /// Players take a free place at once; nil from servers before ticket 21 (host approves).
+    let autoAccept: Bool?
+    /// False: the host organises without playing and takes no place (ticket 22).
+    let hostPlays: Bool?
     let paymentInstructions: String
     let externalGroupURL: String?
     /// Accepted members, host included.
@@ -59,6 +63,8 @@ struct HostEvent: Decodable, Equatable, Identifiable, Sendable {
         case priceMinor = "price_minor"
         case cancellationNote = "cancellation_note"
         case waitlistEnabled = "waitlist_enabled"
+        case autoAccept = "auto_accept"
+        case hostPlays = "host_plays"
         case paymentInstructions = "payment_instructions"
         case externalGroupURL = "external_group_url"
         case participantCount = "participant_count"
@@ -140,6 +146,9 @@ struct EventDraft: Equatable, Sendable {
     var priceMinor = 0
     var cancellationNote = ""
     var waitlistEnabled = false
+    /// Off: the host accepts each request (ticket 21).
+    var autoAccept = true
+    var hostPlays = true
     var paymentInstructions = ""
     var groupLink = ""
 
@@ -180,6 +189,8 @@ struct EventDraft: Equatable, Sendable {
         priceMinor = event.priceMinor
         cancellationNote = event.cancellationNote
         waitlistEnabled = event.waitlistEnabled
+        autoAccept = event.autoAccept ?? false
+        hostPlays = event.hostPlays ?? true
         paymentInstructions = event.paymentInstructions
         groupLink = event.externalGroupURL ?? ""
     }
@@ -217,6 +228,8 @@ struct EventPayload: Encodable, Equatable, Sendable {
         case priceMinor = "price_minor"
         case cancellationNote = "cancellation_note"
         case waitlistEnabled = "waitlist_enabled"
+        case autoAccept = "auto_accept"
+        case hostPlays = "host_plays"
         case paymentInstructions = "payment_instructions"
         case externalGroupURL = "external_group_url"
         case expectedVersion = "expected_version"
@@ -258,6 +271,8 @@ struct EventPayload: Encodable, Equatable, Sendable {
         try container.encode(draft.paymentMode == .free ? 0 : draft.priceMinor, forKey: .priceMinor)
         try container.encode(trimmed(draft.cancellationNote), forKey: .cancellationNote)
         try container.encode(draft.waitlistEnabled, forKey: .waitlistEnabled)
+        try container.encode(draft.autoAccept, forKey: .autoAccept)
+        try container.encode(draft.hostPlays, forKey: .hostPlays)
         try container.encode(trimmed(draft.paymentInstructions), forKey: .paymentInstructions)
         try container.encode(orNull(draft.groupLink), forKey: .externalGroupURL)
         if let expectedVersion { try container.encode(expectedVersion, forKey: .expectedVersion) }

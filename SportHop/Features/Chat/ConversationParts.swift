@@ -61,9 +61,14 @@ struct DaySeparator: View {
     }
 }
 
+/// A stored message. Double tap = 👍; long press = other reactions (top row) and actions.
 struct MessageRow: View {
     let message: ChatMessage
     let showsAuthor: Bool
+    /// False once the chat is read-only.
+    var canReact = true
+    var onReact: (String) -> Void = { _ in }
+    var onEdit: () -> Void = {}
     let onDelete: () -> Void
     let onReport: () -> Void
 
@@ -80,7 +85,9 @@ struct MessageRow: View {
                 Spacer(minLength: Theme.Spacing.xLarge)
                 VStack(alignment: .trailing, spacing: Theme.Spacing.tiny) {
                     bubble
+                    reactions
                     HStack(spacing: Theme.Spacing.tiny) {
+                        if message.edited { Text("edited") }
                         Text(message.createdAt, format: .dateTime.hour().minute())
                         if !message.removed {
                             Image(systemName: "checkmark")
@@ -105,9 +112,13 @@ struct MessageRow: View {
                             .foregroundStyle(Theme.Colors.textMuted)
                     }
                     bubble
-                    Text(message.createdAt, format: .dateTime.hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(Theme.Colors.textMuted)
+                    reactions
+                    HStack(spacing: Theme.Spacing.tiny) {
+                        if message.edited { Text("edited") }
+                        Text(message.createdAt, format: .dateTime.hour().minute())
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Theme.Colors.textMuted)
                 }
                 Spacer(minLength: Theme.Spacing.xLarge)
             }
@@ -139,13 +150,74 @@ struct MessageRow: View {
                 .padding(.vertical, Theme.Spacing.small)
                 .background(message.mine ? AnyShapeStyle(Theme.Colors.primary) : AnyShapeStyle(.background),
                             in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+                .onTapGesture(count: 2) {
+                    if canReact, let like = ChatMessage.reactionChoices.first { onReact(like) }
+                }
                 .contextMenu {
+                    if canReact {
+                        ControlGroup {
+                            ForEach(ChatMessage.reactionChoices, id: \.self) { emoji in
+                                Button { onReact(emoji) } label: { Text(verbatim: emoji) }
+                                    // Palette items keep the menu open by default; a reaction closes it.
+                                    .menuActionDismissBehavior(.enabled)
+                            }
+                        }
+                        .controlGroupStyle(.palette)
+                    }
                     Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.body }
+                    if message.mine && canReact {
+                        Button("Edit", systemImage: "pencil", action: onEdit)
+                    }
                     if !message.mine {
                         Button("Report", systemImage: "flag", action: onReport)
                     }
                     Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
                 }
+        }
+    }
+}
+
+extension MessageRow {
+    /// One chip per emoji with its count; the own one is highlighted and tapping toggles it.
+    @ViewBuilder
+    fileprivate var reactions: some View {
+        if !message.reactions.isEmpty {
+            HStack(spacing: Theme.Spacing.tiny) {
+                ForEach(message.reactions, id: \.emoji) { reaction in
+                    Button { onReact(reaction.emoji) } label: {
+                        Text(verbatim: reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
+                            .font(Theme.Fonts.caption)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .padding(.horizontal, Theme.Spacing.small)
+                            .padding(.vertical, Theme.Spacing.tiny)
+                            .background(reaction.mine ? Theme.Colors.primary.opacity(0.18) : Theme.Colors.border.opacity(0.6),
+                                        in: Capsule())
+                            .overlay(Capsule().stroke(reaction.mine ? Theme.Colors.primary : .clear))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canReact)
+                    .accessibilityLabel(Text("\(reaction.emoji) \(reaction.count)"))
+                }
+            }
+        }
+    }
+}
+
+/// Above the composer while it changes an own message.
+struct EditingBanner: View {
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack {
+            Label("Edit message", systemImage: "pencil")
+                .font(Theme.Fonts.caption.weight(.semibold))
+                .foregroundStyle(Theme.Colors.primary)
+            Spacer()
+            Button(action: onCancel) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+            .accessibilityLabel(Text("Cancel editing"))
         }
     }
 }

@@ -13,7 +13,7 @@ struct OnboardingContractTests {
         #expect(me.onboarding.nextStep == .about)
         #expect(me.profile.sports == ["padel", "tennis"])
         #expect(me.photos.first?.reviewStatus == .pending)
-        #expect(me.participation == .init(ready: false, missing: ["approved_photo"], photoReviewPending: true))
+        #expect(me.participation == .init(ready: true, missing: [], photoReviewPending: true))
     }
 
     @Test func meExampleHasNoPrivateFields() throws {

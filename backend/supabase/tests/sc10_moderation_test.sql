@@ -38,7 +38,7 @@ begin
   perform pg_temp.as_(host);
   id := (public.api_event_create(jsonb_build_object(
     'title', 'Football ' || name, 'description', 'Friendly five-a-side, all levels welcome.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', pg_temp.at(hours), 'end_at', pg_temp.at(hours + 2), 'capacity', 8,
     'event_languages', jsonb_build_array('en'), 'payment_mode', 'free', 'price_minor', 0),
@@ -258,8 +258,8 @@ select pg_temp.check(public.api_admin_photo_review(pg_temp.id('photo'), 'reject'
     and public.api_admin_photo_review(pg_temp.id('photo'), 'reject', null, 'again')->'data'->>'review_status' = 'rejected'
     and pg_temp.actions('photo_reject') = 1, 'a photo is rejected once');
 select pg_temp.as_('ann');
-select pg_temp.check(public.api_me()->'data'->'participation'->>'ready' = 'false'
-    and public.api_me()->'data'->'photos'->0->>'rejection_reason' = 'guidelines', 'a rejected only photo blocks joining');
+select pg_temp.check(public.api_me()->'data'->'participation'->>'ready' = 'true'
+    and public.api_me()->'data'->'photos'->0->>'rejection_reason' = 'guidelines', 'the owner sees the reason; joining is not blocked');
 select pg_temp.as_('bob');
 select pg_temp.check(pg_temp.err(public.api_photo_access(pg_temp.id('photo'))) = 'NOT_FOUND', 'others do not see it');
 select pg_temp.as_mod();

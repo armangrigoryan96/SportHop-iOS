@@ -1,12 +1,16 @@
 import SwiftUI
 
-/// One event chat: header linking to the event, members, messages by day, own delivery state and
-/// the composer. Text only, shown as typed; links open after a confirmation. Losing access clears
-/// the chat on screen and on disk.
+/// One event chat, or the private chat between the host and one member: header linking to the
+/// event, members, messages by day, own delivery state and the composer. Text only, shown as typed;
+/// links open after a confirmation. Losing access clears the chat on screen and on disk.
 struct ConversationView: View {
     let eventID: String
     /// Shown until the event loads (e.g. offline).
     var title: String?
+    /// The member of a private chat with the host; nil for the event chat.
+    var memberID: String?
+    /// The other person of a private chat.
+    var peerName: String?
 
     @Environment(\.chatService) private var service
     @Environment(\.chatRealtime) private var realtime
@@ -21,6 +25,7 @@ struct ConversationView: View {
     @State private var showsEvent = false
     @State private var groupLink: URL?
     @State private var muteFailed = false
+    @State private var privateChat: PrivateChatTarget?
 
     var body: some View {
         Group {
@@ -36,7 +41,7 @@ struct ConversationView: View {
                                        message: "You're no longer a member of this event, or its chat has closed.")
                     }
                 case .ready:
-                    ConversationContent(model: model, event: event)
+                    ConversationContent(model: model, event: event, peerName: peerName)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -48,18 +53,25 @@ struct ConversationView: View {
             ToolbarItem(placement: .principal) {
                 Button { showsEvent = true } label: {
                     VStack(spacing: 0) {
-                        Text(verbatim: event?.title ?? title ?? "")
+                        Text(verbatim: peerName ?? event?.title ?? title ?? "")
                             .font(Theme.Fonts.headline)
                             .foregroundStyle(Theme.Colors.textPrimary)
                             .lineLimit(1)
-                        Text("Event details")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.Colors.textMuted)
+                        if peerName != nil {
+                            Text(verbatim: event?.title ?? title ?? "")
+                                .font(.caption2)
+                                .foregroundStyle(Theme.Colors.textMuted)
+                                .lineLimit(1)
+                        } else {
+                            Text("Event details")
+                                .font(.caption2)
+                                .foregroundStyle(Theme.Colors.textMuted)
+                        }
                     }
                 }
                 .accessibilityHint(Text("Opens the event"))
             }
-            if let model, model.status == .ready {
+            if let model, model.status == .ready, memberID == nil {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { showsMembers = true } label: {
@@ -97,12 +109,22 @@ struct ConversationView: View {
         }
         .sheet(isPresented: $showsMembers) {
             if let event {
-                NavigationStack { ChatMembersView(event: event) }
+                NavigationStack {
+                    ChatMembersView(event: event, myID: session.userID) { member in
+                        showsMembers = false
+                        // The private chat is keyed by the member, whoever opens it.
+                        privateChat = PrivateChatTarget(
+                            memberID: event.viewer.isHost ? member.userID : (session.userID ?? ""), name: member.displayName)
+                    }
+                }
             }
+        }
+        .navigationDestination(item: $privateChat) { target in
+            ConversationView(eventID: eventID, title: event?.title ?? title, memberID: target.memberID, peerName: target.name)
         }
         .task {
             if model == nil {
-                let created = ConversationModel(eventID: eventID, service: service)
+                let created = ConversationModel(eventID: eventID, memberID: memberID, service: service)
                 created.onSendFailed = { [analytics, eventID] in analytics.track(.messageSendFailed, eventID: eventID) }
                 model = created
             }
@@ -118,9 +140,11 @@ struct ConversationView: View {
             }
         }
         // Its pushes don't show as banners while it is on screen.
-        .onAppear { NotificationRouter.shared.openChatEventID = eventID }
+        .onAppear { if memberID == nil { NotificationRouter.shared.openChatEventID = eventID } }
         .onDisappear {
-            if NotificationRouter.shared.openChatEventID == eventID { NotificationRouter.shared.openChatEventID = nil }
+            if memberID == nil, NotificationRouter.shared.openChatEventID == eventID {
+                NotificationRouter.shared.openChatEventID = nil
+            }
         }
         // Signing out or switching accounts leaves nothing of this chat on screen.
         .onChange(of: session.userID) { _, _ in model?.becomeUnavailable() }
@@ -151,7 +175,11 @@ struct ConversationView: View {
 private struct ConversationContent: View {
     let model: ConversationModel
     let event: EventDetail?
+    let peerName: String?
     @State private var draft = ""
+    /// The own message whose text the composer is changing.
+    @State private var editing: ChatMessage?
+    @State private var editFailed = false
     @State private var pendingLink: URL?
     @State private var deleting: ChatMessage?
     @State private var reporting: ReportTarget?
@@ -179,6 +207,9 @@ private struct ConversationContent: View {
                             MessageRow(message: message,
                                        showsAuthor: index == 0 || group.messages[index - 1].author?.id != message.author?.id
                                            || group.messages[index - 1].kind == .system,
+                                       canReact: !readOnly,
+                                       onReact: { emoji in Task { await model.react(message, emoji: emoji) } },
+                                       onEdit: { startEditing(message) },
                                        onDelete: { deleting = message },
                                        onReport: { reporting = ReportTarget(kind: .message, id: message.id) })
                                 .id(message.id)
@@ -243,6 +274,11 @@ private struct ConversationContent: View {
             Button("Delete", role: .destructive) { model.discard(message.id) }
             Button("Cancel", role: .cancel) {}
         }
+        .alert(Text("Couldn't save the change"), isPresented: $editFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
         .alert(Text("Couldn't delete the message"), isPresented: $deleteFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -260,6 +296,12 @@ private struct ConversationContent: View {
             }
             .buttonStyle(.secondary)
             .padding(.bottom, Theme.Spacing.small)
+        } else if let peerName {
+            Label("Only you and \(peerName) see this chat.", systemImage: "lock")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
         } else {
             Label("Everyone accepted into this event, including players who join later, can read the whole chat history.",
                   systemImage: "info.circle")
@@ -289,7 +331,12 @@ private struct ConversationContent: View {
                     .foregroundStyle(Theme.Colors.textMuted)
                     .frame(maxWidth: .infinity)
             } else {
-                if isHost && composerFocused {
+                if editing != nil {
+                    EditingBanner {
+                        editing = nil
+                        draft = ""
+                    }
+                } else if isHost && composerFocused && peerName == nil {
                     Text("Players accepted later will also see what you post here.")
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Colors.textMuted)
@@ -330,35 +377,22 @@ private struct ConversationContent: View {
         guard canSend else { return }
         let text = draft
         draft = ""
-        Task { await model.send(text) }
+        if let message = editing {
+            editing = nil
+            guard text != message.body else { return }
+            Task { if !(await model.edit(message, text: text)) { editFailed = model.status == .ready } }
+        } else {
+            Task { await model.send(text) }
+        }
+    }
+
+    private func startEditing(_ message: ChatMessage) {
+        editing = message
+        draft = message.body ?? ""
+        composerFocused = true
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
         withAnimation { proxy.scrollTo(ChatTimeline.bottomID, anchor: .bottom) }
-    }
-}
-
-/// Accepted members of the event, linking to their profiles.
-private struct ChatMembersView: View {
-    let event: EventDetail
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        List(event.roster ?? []) { member in
-            NavigationLink { MemberProfileView(userID: member.userID) } label: {
-                HStack(spacing: Theme.Spacing.small + Theme.Spacing.tiny) {
-                    MemberAvatar(photoID: member.photoID, name: member.displayName, size: 40)
-                    Text(verbatim: member.displayName)
-                    if member.isHost { TagLabel(title: "Host") }
-                }
-            }
-        }
-        .navigationTitle("Members")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
-            }
-        }
     }
 }
