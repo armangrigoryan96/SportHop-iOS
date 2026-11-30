@@ -39,12 +39,7 @@ struct AuthFlowView: View {
             case .profile: ProfileBasicsStep(me: me)
             case .photos: PhotosStep(me: me)
             case .about: AboutStep(me: me)
-            case .done:
-                if let action = gate.pendingAction, action.needsParticipation, !me.participation.ready {
-                    ReadinessView(me: me)
-                } else {
-                    ProgressView().task { gate.resume() }
-                }
+            case .done: ProgressView().task { gate.resume() }
             }
         } else if let error = session.meError {
             ErrorStateView(message: AuthMessages.message(for: error)) {
@@ -57,45 +52,6 @@ struct AuthFlowView: View {
                 .background(Theme.Colors.background)
                 .task { await session.refreshMe() }
         }
-    }
-}
-
-/// Onboarding finished, but joining/hosting still needs a photo (one in review is enough).
-struct ReadinessView: View {
-    @Environment(ProtectedActionGate.self) private var gate
-    let me: Me
-
-    private var photoRejected: Bool { me.photos.contains { $0.reviewStatus == .rejected } }
-
-    var body: some View {
-        CenteredScrollView {
-            VStack(spacing: Theme.Spacing.medium) {
-                Image(systemName: photoRejected ? "exclamationmark.triangle" : "person.crop.square.badge.camera")
-                    .font(.system(size: 44))
-                    .foregroundStyle(Theme.Colors.primary)
-                    .accessibilityHidden(true)
-                if photoRejected {
-                    Text("Your photo wasn't approved")
-                        .font(Theme.Fonts.title)
-                    Text("""
-                        Add another photo in your profile to join or host events. \
-                        It should clearly show you and follow the community guidelines.
-                        """)
-                        .foregroundStyle(Theme.Colors.textMuted)
-                } else {
-                    Text("Add a photo to join or host")
-                        .font(Theme.Fonts.title)
-                    Text("To keep games safe, joining and hosting need a profile photo. Others see it once a moderator approves it.")
-                        .foregroundStyle(Theme.Colors.textMuted)
-                }
-                Button("OK") { gate.cancel() }
-                    .buttonStyle(.primary)
-            }
-            .multilineTextAlignment(.center)
-            .padding(Theme.Spacing.large)
-        }
-        .foregroundStyle(Theme.Colors.textPrimary)
-        .background(Theme.Colors.background)
     }
 }
 

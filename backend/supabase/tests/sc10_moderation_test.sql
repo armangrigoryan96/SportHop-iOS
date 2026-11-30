@@ -258,8 +258,8 @@ select pg_temp.check(public.api_admin_photo_review(pg_temp.id('photo'), 'reject'
     and public.api_admin_photo_review(pg_temp.id('photo'), 'reject', null, 'again')->'data'->>'review_status' = 'rejected'
     and pg_temp.actions('photo_reject') = 1, 'a photo is rejected once');
 select pg_temp.as_('ann');
-select pg_temp.check(public.api_me()->'data'->'participation'->>'ready' = 'false'
-    and public.api_me()->'data'->'photos'->0->>'rejection_reason' = 'guidelines', 'a rejected only photo blocks joining');
+select pg_temp.check(public.api_me()->'data'->'participation'->>'ready' = 'true'
+    and public.api_me()->'data'->'photos'->0->>'rejection_reason' = 'guidelines', 'the owner sees the reason; joining is not blocked');
 select pg_temp.as_('bob');
 select pg_temp.check(pg_temp.err(public.api_photo_access(pg_temp.id('photo'))) = 'NOT_FOUND', 'others do not see it');
 select pg_temp.as_mod();

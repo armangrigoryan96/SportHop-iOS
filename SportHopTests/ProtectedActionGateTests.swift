@@ -10,7 +10,7 @@ struct ProtectedActionGateTests {
         Me(id: "u1", accountState: .active,
            onboarding: .init(nextStep: .done, ageVerified: true, skippedSteps: ["photos"], profileMissing: []),
            profile: readyMe().profile, photos: [],
-           participation: .init(ready: false, missing: ["approved_photo"], photoReviewPending: false),
+           participation: .init(ready: true, missing: [], photoReviewPending: false),
            suggestedDisplayName: nil)
     }
 
@@ -58,7 +58,7 @@ struct ProtectedActionGateTests {
         #expect(ran)
     }
 
-    @Test func joiningNeedsAnApprovedPhotoButChatDoesNot() {
+    @Test func joiningAndChatDoNotNeedAPhoto() {
         let session = AuthSession(state: .signedIn(userID: "u1"), me: meWithoutPhoto())
         let gate = ProtectedActionGate(session: session)
         var joined = false
@@ -68,8 +68,8 @@ struct ProtectedActionGateTests {
         gate.perform(.requestToJoin(eventID: "e1")) { joined = true }
 
         #expect(chatted)
-        #expect(!joined)
-        #expect(gate.pendingAction == .requestToJoin(eventID: "e1"))
+        #expect(joined)
+        #expect(gate.pendingAction == nil)
     }
 
     @Test func cancellingSignInDropsPendingAction() {

@@ -55,13 +55,6 @@ struct PeopleSettingsView: View {
                 } footer: {
                     Text("You leave the list after your leaving date. Arriving within 30 days shows you as arriving soon.")
                 }
-
-                if session.me?.photos.contains(where: { $0.reviewStatus == .approved }) != true {
-                    Section {
-                        Label("You'll be listed once your photo is approved.", systemImage: "photo")
-                            .foregroundStyle(Theme.Colors.textMuted)
-                    }
-                }
             }
 
             if let error {

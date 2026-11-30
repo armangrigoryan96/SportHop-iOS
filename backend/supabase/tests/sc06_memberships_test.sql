@@ -75,9 +75,9 @@ update profiles p set display_name = initcap(t.name) || ' Person', home_city_id 
   about = 'Weekend player, ' || t.name
 from t where p.id = t.id;
 insert into profile_sports select id, 'football' from t;
-insert into profile_languages select id, 'en' from t;
+insert into profile_languages select id, 'en' from t where name <> 'unready';
 insert into profile_photos (owner_id, storage_key, slot, review_status)
-select id, name || '/1', 1, 'approved' from t where name <> 'unready';
+select id, name || '/1', 1, 'approved' from t;
 insert into blocks values (pg_temp.u('blocker'), pg_temp.u('host'));
 
 select pg_temp.as_('host');

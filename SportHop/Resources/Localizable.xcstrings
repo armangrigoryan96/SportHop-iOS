@@ -334,37 +334,6 @@
         }
       }
     },
-    "Add a photo to join or host": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавьте фото, чтобы участвовать и проводить события"
-          }
-        }
-      }
-    },
-    "Add a photo to join or host events": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавьте фото, чтобы участвовать в событиях и проводить их"
-          }
-        }
-      }
-    },
-    "Add another photo in your profile to join or host events. It should clearly show you and follow the community guidelines.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавьте другое фото в профиле, чтобы участвовать в событиях и проводить их. На фото должно быть хорошо видно вас, и оно должно соответствовать правилам сообщества."
-          }
-        }
-      }
-    },
     "Add photo %lld": {
       "localizations": {
         "ru": {
@@ -385,12 +354,12 @@
         }
       }
     },
-    "Add up to three photos. You need one photo to join or host events.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавьте до трёх фото. Чтобы участвовать в событиях или проводить их, нужно хотя бы одно."
+    "Add up to three photos. They are optional. Others see them once they are approved." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавьте до трёх фото. Это необязательно. Другие увидят их после одобрения."
           }
         }
       }
@@ -1043,24 +1012,24 @@
         }
       }
     },
-    "Complete your profile, including a photo, to host events.": {
+    "Complete your profile to host events.": {
       "extractionState": "manual",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заполните профиль и добавьте фото, чтобы проводить события."
+            "value": "Заполните профиль, чтобы проводить события."
           }
         }
       }
     },
-    "Complete your profile, including a photo, to join events.": {
+    "Complete your profile to join events.": {
       "extractionState": "manual",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Заполните профиль и добавьте фото, чтобы присоединяться к событиям."
+            "value": "Заполните профиль, чтобы присоединяться к событиям."
           }
         }
       }
@@ -6490,16 +6459,6 @@
         }
       }
     },
-    "You'll be listed once your photo is approved.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вы появитесь в списке, когда фото одобрят."
-          }
-        }
-      }
-    },
     "You'll see each other's profiles and messages again and can join each other's events.": {
       "extractionState": "manual",
       "localizations": {
@@ -6735,24 +6694,12 @@
         }
       }
     },
-    "Your photo wasn't approved": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фото не одобрено"
-          }
-        }
-      }
-    },
-    "Your photo wasn't approved. Add another one to join or host events": {
-      "extractionState": "manual",
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фото не одобрено. Добавьте другое, чтобы участвовать в событиях и проводить их"
+    "Your photo wasn't approved. You can add another one" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото не одобрено. Можно добавить другое"
           }
         }
       }

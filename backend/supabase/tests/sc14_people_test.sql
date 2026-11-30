@@ -100,9 +100,9 @@ select pg_temp.check(public.api_profile(pg_temp.u('cat')) #>> '{data,skill_level
 
 -- The list ----------------------------------------------------------------------------------------
 select pg_temp.as_('viewer');
-select pg_temp.check(pg_temp.people() = '{Ann,Bob,Cat,Dan}',
-  'opted-in members with a photo are listed; switched off and photo-less ones are not');
-select pg_temp.check(pg_temp.people(w => 'now') = '{Ann,Cat,Dan}', '"here now" leaves out people arriving later');
+select pg_temp.check(pg_temp.people() = '{Ann,Bob,Cat,Dan,Nophoto}',
+  'opted-in members are listed, with or without a photo; switched off ones are not');
+select pg_temp.check(pg_temp.people(w => 'now') = '{Ann,Cat,Dan,Nophoto}', '"here now" leaves out people arriving later');
 select pg_temp.check(pg_temp.people(w => 'soon') = '{Bob}', '"arriving soon" shows only people arriving later');
 select pg_temp.check(pg_temp.people('football', 'advanced') = '{Cat}', 'the sport + level filter works');
 select pg_temp.check(pg_temp.people(lvl => 'advanced') = '{Cat}', 'the level filter works on its own');
@@ -159,7 +159,7 @@ grant select on pages to authenticated;
 select pg_temp.check((select jsonb_array_length(first_page->'data') = 20 and first_page ? 'next_cursor' from pages),
   'the first page has 20 people and a cursor');
 select pg_temp.check((select jsonb_array_length(
-    public.api_city_people('tbilisi', first_page->>'next_cursor', null, null, null)->'data') = 7
+    public.api_city_people('tbilisi', first_page->>'next_cursor', null, null, null)->'data') = 8
     and not exists (
       select 1 from jsonb_array_elements(first_page->'data') a,
         jsonb_array_elements(public.api_city_people('tbilisi', first_page->>'next_cursor', null, null, null)->'data') b

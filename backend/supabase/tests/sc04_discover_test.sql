@@ -47,7 +47,7 @@ where user_id in (select id from t);
 update profiles p set display_name = initcap(t.name) || ' Person', home_city_id = 'tbilisi', onboarding_state = 'complete'
 from t where p.id = t.id;
 insert into profile_sports select id, 'football' from t;
-insert into profile_languages select id, 'en' from t;
+insert into profile_languages select id, 'en' from t where name <> 'unready';
 insert into profile_photos (owner_id, storage_key, slot, review_status)
 select id, name || '/1', 1, 'approved' from t where name <> 'unready';
 insert into blocks values ((select id from t where name = 'blocked'), (select id from t where name = 'host'));
@@ -225,7 +225,7 @@ select pg_temp.check(pg_temp.action('soon') = 'pending'
 select pg_temp.act_as((select id from t where name = 'declined'));
 select pg_temp.check(pg_temp.action('soon') = 'unavailable', 'declined → unavailable');
 select pg_temp.act_as((select id from t where name = 'unready'));
-select pg_temp.check(pg_temp.action('soon') = 'complete_profile', 'no approved photo → complete_profile');
+select pg_temp.check(pg_temp.action('soon') = 'complete_profile', 'incomplete profile → complete_profile');
 select pg_temp.act_as((select id from t where name = 'blocked'));
 select pg_temp.check(public.api_event_detail((select id from e where name = 'soon'))->'error'->>'code' = 'NOT_FOUND',
   'blocked host''s event answers 404');
