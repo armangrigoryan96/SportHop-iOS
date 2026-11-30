@@ -32,8 +32,14 @@ struct ParticipantsCourt: View {
         }
     }
 
+    /// After the end (or a cancellation) only who was there matters: no free places, no court.
+    private var finished: Bool {
+        event.viewer.action == .ended || event.status == .cancelled
+    }
+
     private var shape: Shape {
-        switch event.sportID {
+        if finished { return .grid }
+        return switch event.sportID {
         case "tennis", "padel", "badminton", "table_tennis": event.capacity <= 4 ? .court : .grid
         case "football", "basketball", "volleyball": .teams
         default: .grid
@@ -48,7 +54,7 @@ struct ParticipantsCourt: View {
         } else {
             (0..<event.participantCount).map(Place.hidden)
         }
-        let free = (0..<max(event.capacity - taken.count, 0)).map(Place.free)
+        let free = finished ? [] : (0..<max(event.capacity - taken.count, 0)).map(Place.free)
         return taken + free
     }
 
@@ -115,7 +121,7 @@ struct ParticipantsCourt: View {
                 VStack(spacing: Theme.Spacing.tiny) {
                     MemberAvatar(photoID: member.photoID, name: member.displayName, size: 52)
                         .overlay(alignment: .topTrailing) { levelBadge(member.level) }
-                    Text(verbatim: shortName(member.displayName))
+                    Text(verbatim: Self.shortName(member.displayName))
                         .font(Theme.Fonts.caption.weight(.semibold))
                         .foregroundStyle(Theme.Colors.textPrimary)
                         .lineLimit(1)
@@ -123,6 +129,8 @@ struct ParticipantsCourt: View {
                         Text("Host")
                             .font(Theme.Fonts.caption)
                             .foregroundStyle(Theme.Colors.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -183,10 +191,11 @@ struct ParticipantsCourt: View {
         }
     }
 
-    /// "Sergei Lebedev" → "Sergei L", as in the reference design.
-    private func shortName(_ name: String) -> String {
+    /// "Sergei Lebedev" → "Sergei L", as in the reference design. A last part that isn't a name
+    /// ("Ani (demo)") is kept whole rather than cut to "Ani (".
+    static func shortName(_ name: String) -> String {
         let parts = name.split(separator: " ")
-        guard parts.count > 1, let initial = parts.last?.first else { return name }
+        guard parts.count > 1, let initial = parts.last?.first, initial.isLetter else { return name }
         return "\(parts[0]) \(initial)"
     }
 }

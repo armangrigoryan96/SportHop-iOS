@@ -5,6 +5,7 @@
 // checks the session, parses the request, calls the function and maps its result to HTTP.
 
 import { cleanJpeg } from "./jpeg.ts";
+import { decryptDeep, encryptText } from "./message_crypto.ts";
 
 /** `storage` tells this layer which files to touch; it never reaches the client. */
 export type RpcResult = { data?: unknown; error?: RpcError; storage?: StorageHint };
@@ -24,6 +25,8 @@ export interface Backend {
   photos: PhotoStorage;
   /** Origins of the moderator web site, allowed to call /v1/admin/... from a browser. */
   adminOrigins?: string[];
+  /** Ticket 26: encrypts chat texts before they reach the database. Without it nobody can post. */
+  messageKey?: CryptoKey;
 }
 
 export interface PhotoStorage {
@@ -113,6 +116,19 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
     return fromRpc(ctx, await ctx.backend.rpc("api_profile", { p_profile_id: profile[1] }, session.token));
+  }
+
+  // Ticket 28: the member's upcoming and past games.
+  const games = path.match(new RegExp(`^/v1/profiles/(${UUID})/games$`, "i"));
+  if (games && method === "GET") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const params = new URL(request.url).searchParams;
+    const result = await ctx.backend.rpc("api_profile_games", {
+      p_profile_id: games[1], p_when: params.get("when"), p_cursor: params.get("cursor"),
+    }, session.token);
+    if (result.error) return errorResponse(ctx, result.error);
+    return json(ctx, 200, result);
   }
 
   // People in a city (ticket 14): opt-in setting, the list, and inviting someone to your event.
@@ -343,7 +359,7 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
       p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after, p_member: member,
     }, session.token);
     if (result.error) return errorResponse(ctx, result.error);
-    return json(ctx, 200, result);
+    return json(ctx, 200, await decryptDeep(ctx.backend.messageKey, result));
   }
 
   if (messages && method === "POST") {
@@ -358,9 +374,11 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     }
     const member = memberID(ctx, body);
     if (member instanceof Response) return member;
+    const text = typeof body.text === "string" ? body.text : null;
+    const sealed = await sealText(ctx, text);
+    if (sealed instanceof Response) return sealed;
     return fromRpc(ctx, await ctx.backend.rpc("api_event_message_send", {
-      p_event_id: messages[1], p_text: typeof body.text === "string" ? body.text : null, p_client_id: clientId,
-      p_member: member,
+      p_event_id: messages[1], p_text: text, p_client_id: clientId, p_member: member, p_body: sealed,
     }, session.token));
   }
 
@@ -377,8 +395,11 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     if (session instanceof Response) return session;
     const body = await readJsonObject(ctx);
     if (body instanceof Response) return body;
+    const text = typeof body.text === "string" ? body.text : null;
+    const sealed = await sealText(ctx, text);
+    if (sealed instanceof Response) return sealed;
     return fromRpc(ctx, await ctx.backend.rpc("api_message_edit", {
-      p_message_id: message[1], p_text: typeof body.text === "string" ? body.text : null,
+      p_message_id: message[1], p_text: text, p_body: sealed,
     }, session.token));
   }
 
@@ -902,9 +923,18 @@ function memberID(ctx: Context, body: Record<string, unknown>): string | null | 
   return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid member_id", field_errors: { member_id: "invalid" } });
 }
 
-function fromRpc(ctx: Context, result: RpcResult): Response {
+// Responses can carry stored chat texts (messages, report evidence): they leave decrypted.
+async function fromRpc(ctx: Context, result: RpcResult): Promise<Response> {
   if (result.error) return errorResponse(ctx, result.error);
-  return json(ctx, 200, { data: result.data });
+  return json(ctx, 200, { data: await decryptDeep(ctx.backend.messageKey, result.data) });
+}
+
+/** The stored form of a chat text. The database checks the plain text and keeps only this. */
+async function sealText(ctx: Context, text: string | null): Promise<string | null | Response> {
+  if (!ctx.backend.messageKey) {
+    return errorResponse(ctx, { status: 503, code: "TEMPORARILY_UNAVAILABLE", message: "Try again later" });
+  }
+  return text === null ? null : await encryptText(ctx.backend.messageKey, text);
 }
 
 function errorResponse(ctx: Context, error: RpcError): Response {

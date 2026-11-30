@@ -12,6 +12,8 @@ protocol EventService: Sendable {
     func event(id: String) async throws -> EventDetail
     /// `GET /v1/profiles/:id`; signed-in members only.
     func memberProfile(id: String) async throws -> MemberProfile
+    /// `GET /v1/profiles/:id/games`: upcoming 20 a page, past 10 a page (ticket 28).
+    func memberGames(id: String, when: ProfileGames.When, cursor: String?) async throws -> ProfileGames
 }
 
 struct LiveEventService: EventService {
@@ -36,6 +38,13 @@ struct LiveEventService: EventService {
         let envelope: APIEnvelope<MemberProfile> = try await client.get("v1/profiles/\(id)")
         return envelope.data
     }
+
+    func memberGames(id: String, when: ProfileGames.When, cursor: String?) async throws -> ProfileGames {
+        var query = [URLQueryItem(name: "when", value: when.rawValue)]
+        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+        let envelope: APIEnvelope<[ProfileGames.Game]> = try await client.get("v1/profiles/\(id)/games", query: query)
+        return ProfileGames(items: envelope.data, nextCursor: envelope.nextCursor)
+    }
 }
 
 /// No server: discovery shows an error with retry rather than made-up events.
@@ -44,6 +53,9 @@ struct UnconfiguredEventService: EventService {
     func searchMap(_ query: EventQuery) async throws -> EventMapResult { throw APIError.notConfigured }
     func event(id: String) async throws -> EventDetail { throw APIError.notConfigured }
     func memberProfile(id: String) async throws -> MemberProfile { throw APIError.notConfigured }
+    func memberGames(id: String, when: ProfileGames.When, cursor: String?) async throws -> ProfileGames {
+        throw APIError.notConfigured
+    }
 }
 
 extension AppEnvironment {

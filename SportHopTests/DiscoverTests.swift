@@ -27,6 +27,9 @@ private actor RecordingEventService: EventService {
 
     func event(id: String) async throws -> EventDetail { throw APIError.notFound }
     func memberProfile(id: String) async throws -> MemberProfile { throw APIError.notFound }
+    func memberGames(id: String, when: ProfileGames.When, cursor: String?) async throws -> ProfileGames {
+        throw APIError.notFound
+    }
 }
 
 @MainActor
@@ -109,6 +112,16 @@ struct EventSummaryDecodingTests {
         #expect(event.price == Money(minorUnits: 2_500, currencyCode: "GEL"))
         #expect(event.avatars == nil, "guest answers have no avatars")
         #expect(event.eventTimeZone.identifier == "Asia/Tbilisi")
+    }
+
+    /// Ticket 28: a profile game is the same card plus the member's role.
+    @Test func decodesProfileGames() throws {
+        let host = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with: #""spots_left": 3, "role": "host"}"#)
+        let player = Self.json.replacingOccurrences(of: #""spots_left": 3}"#, with: #""spots_left": 3, "role": "participant"}"#)
+        let hosted = try #require(try APIClient.decoder.decode(APIEnvelope<[ProfileGames.Game]>.self, from: Data(host.utf8)).data.first)
+        let joined = try #require(try APIClient.decoder.decode(APIEnvelope<[ProfileGames.Game]>.self, from: Data(player.utf8)).data.first)
+        #expect(hosted.isHost && !joined.isHost)
+        #expect(hosted.event.title == "Doubles at Mtatsminda")
     }
 
     @Test func decodesMemberAvatars() throws {
@@ -260,5 +273,30 @@ struct EventDetailDecodingTests {
         let ru = Locale(identifier: "ru")
         #expect(TextLanguage.differs("Friendly football after work, all levels welcome", from: ru))
         #expect(!TextLanguage.differs("Дружеский футбол после работы, приходите все", from: ru))
+    }
+}
+
+/// Ticket 27: Google and Yandex links point at the event's coordinates (Yandex wants lng,lat).
+struct MapAppTests {
+    @Test func linksOpenTheAppFirstThenTheWebsite() {
+        let place = CLLocationCoordinate2D(latitude: 40.18, longitude: 44.51)
+        #expect(MapApp.google.urls(for: place).map(\.absoluteString) == [
+            "comgooglemaps://?q=40.18,44.51&center=40.18,44.51&zoom=16",
+            "https://www.google.com/maps/search/?api=1&query=40.18,44.51",
+        ])
+        #expect(MapApp.yandex.urls(for: place).map(\.absoluteString) == [
+            "yandexmaps://maps.yandex.ru/?pt=44.51,40.18&z=16&l=map",
+            "https://yandex.com/maps/?pt=44.51,40.18&z=16&l=map",
+        ])
+        #expect(MapApp.apple.urls(for: place).isEmpty)
+    }
+}
+
+/// Names under the court places: "First L", but a non-name last part stays whole.
+struct CourtNameTests {
+    @Test func shortensOnlyRealLastNames() {
+        #expect(ParticipantsCourt.shortName("Sergei Lebedev") == "Sergei L")
+        #expect(ParticipantsCourt.shortName("Ani (demo)") == "Ani (demo)")
+        #expect(ParticipantsCourt.shortName("Ani") == "Ani")
     }
 }

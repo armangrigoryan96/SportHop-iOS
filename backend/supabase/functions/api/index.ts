@@ -2,6 +2,7 @@
 // routes (config, analytics) have no session; protected routes verify the token in router.ts.
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import jpegJs from "npm:jpeg-js@0.4.4";
+import { importMessageKey } from "./message_crypto.ts";
 import { type Backend, handle, type RpcResult, textRejection } from "./router.ts";
 import { type JpegCodec, makeThumbnail } from "./thumbnail.ts";
 
@@ -9,6 +10,9 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+// Ticket 26: without MESSAGE_KEY chats still read, but posting answers 503.
+const messageKeyBase64 = Deno.env.get("MESSAGE_KEY");
+const messageKey = messageKeyBase64 ? await importMessageKey(messageKeyBase64) : undefined;
 const bucket = () => service.storage.from("profile-photos");
 const jpegCodec: JpegCodec = {
   decode: (jpeg) => jpegJs.decode(jpeg, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 4 }),
@@ -82,6 +86,7 @@ const backend: Backend = {
     },
   },
   // Comma-separated; the local moderator site by default.
+  messageKey,
   adminOrigins: (Deno.env.get("ADMIN_ORIGINS") ?? "http://localhost:5180").split(",").map((o) => o.trim()).filter(Boolean),
 };
 

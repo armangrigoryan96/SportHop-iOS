@@ -158,6 +158,7 @@ private struct EventDetailsContent: View {
     @Environment(AuthSession.self) private var session
     @Environment(ProtectedActionGate.self) private var gate
     @Environment(\.locale) private var locale
+    @State private var choosingMapApp = false
 
     var body: some View {
         ScrollView {
@@ -240,9 +241,9 @@ private struct EventDetailsContent: View {
                 Text(verbatim: event.venueName)
                     .font(Theme.Fonts.headline)
                 if let address = event.venueAddress, !address.isEmpty {
-                    Text(verbatim: address)
-                        .font(Theme.Fonts.caption)
-                        .foregroundStyle(Theme.Colors.textMuted)
+                    Label { Text(verbatim: address) } icon: { Image(systemName: "mappin.and.ellipse") }
+                        .font(Theme.Fonts.body)
+                        .textSelection(.enabled)
                 }
                 switch event.bookingStatus {
                 case .hostReserved:
@@ -264,16 +265,11 @@ private struct EventDetailsContent: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                Button("Open in Maps", systemImage: "map", action: openInMaps)
+                Button("Open in Maps", systemImage: "map") { choosingMapApp = true }
                     .buttonStyle(.secondary)
+                    .mapAppChoice(isPresented: $choosingMapApp, name: event.venueName, coordinate: event.location.coordinate)
             }
         }
-    }
-
-    private func openInMaps() {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: event.location.coordinate))
-        item.name = event.venueName
-        item.openInMaps()
     }
 
     // MARK: Costs

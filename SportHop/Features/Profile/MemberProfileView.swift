@@ -176,6 +176,7 @@ private struct MemberProfileContent: View {
                         }
                     }
                 }
+                ProfileGamesSection(profileID: profile.id)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.Spacing.medium)

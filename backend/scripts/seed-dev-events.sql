@@ -31,9 +31,10 @@ update public.profiles p set people_visible = true, people_city_id = p.home_city
 from auth.users u where p.id = u.id and u.email in ('aram@demo.sporthop.test', 'ani@demo.sporthop.test', 'nino@demo.sporthop.test');
 update public.profile_sports s set skill_level = 'intermediate'
 from auth.users u where s.user_id = u.id and u.email in ('aram@demo.sporthop.test', 'nino@demo.sporthop.test');
-insert into public.profile_photos (owner_id, storage_key, slot, review_status)
-select id, 'demo/' || split_part(email, '@', 1) || '.jpg', 1, 'approved' from auth.users
-where email in ('aram@demo.sporthop.test', 'ani@demo.sporthop.test', 'nino@demo.sporthop.test');
+-- No photos: a photo is optional (ticket 19), and a row without a file would load forever.
+delete from public.profile_photos ph using auth.users u
+where ph.owner_id = u.id and ph.storage_key like 'demo/%'
+  and u.email in ('aram@demo.sporthop.test', 'ani@demo.sporthop.test', 'nino@demo.sporthop.test');
 
 -- host, sport, title, days ahead, hour (venue-local), capacity, beginner, price minor, languages,
 -- venue, address, lng, lat, waitlist, extra accepted members

@@ -2,10 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jpeg } from "./jpeg_fixture.ts";
+import { CIPHER_PREFIX, decryptText, importMessageKey } from "./message_crypto.ts";
 import { type Backend, handle, lastAuthenticatedAt, MAX_BODY_BYTES, type RpcResult, textRejection } from "./router.ts";
 
 const NOW = new Date("2026-11-05T12:00:00Z");
 const nowSeconds = NOW.getTime() / 1000;
+const messageKey = await importMessageKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 
 function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSeconds) {
   const calls: { fn: string; args: Record<string, unknown>; token: string | null }[] = [];
@@ -39,6 +41,7 @@ function fakeBackend(results: Record<string, RpcResult> = {}, authAt = nowSecond
       async thumbnail(bytes) { return bytes.length ? new TextEncoder().encode("thumb") : null; },
     },
     adminOrigins: ["http://localhost:5180"],
+    messageKey,
   };
   return { backend, calls, files, removed };
 }
@@ -392,6 +395,12 @@ test("chat routes need a session and pass cursors, text and settings to the data
     assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
     assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 200, `${method} ${path}`);
   }
+  // Texts leave encrypted (ticket 26); the rest of the call is compared as it was.
+  for (const call of calls.filter((c) => "p_body" in c.args)) {
+    assert.ok(String(call.args.p_body).startsWith(CIPHER_PREFIX));
+    assert.equal(await decryptText(messageKey, String(call.args.p_body)), call.args.p_text);
+    delete call.args.p_body;
+  }
   assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
     ["api_me_chats", {}, "good"],
     ["api_event_messages", { p_event_id: id, p_before: null, p_after: null, p_member: null }, "good"],
@@ -652,4 +661,40 @@ test("text refused by the database filter becomes 400 TEXT_NOT_ALLOWED on its fi
   assert.equal(status, 400);
   assert.equal(body.error.code, "TEXT_NOT_ALLOWED");
   assert.deepEqual(body.error.field_errors, { about: "inappropriate" });
+});
+
+test("chat texts reach the database encrypted and come back readable", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const key = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const { backend, calls } = fakeBackend();
+  let stored = "";
+  backend.rpc = async (fn, args, token) => {
+    calls.push({ fn, args, token });
+    if (fn === "api_event_message_send") stored = String(args.p_body);
+    return { data: [{ id: key, body: stored, kind: "user" }, { kind: "system", body: "event_cancelled" }] };
+  };
+  const sent = await send(backend, request("POST", `/v1/events/${id}/messages`,
+    { token: "good", body: `{"text":"Встретимся в 7","client_message_id":"${key}"}` }));
+  assert.ok(stored.startsWith(CIPHER_PREFIX) && !stored.includes("Встретимся"));
+  assert.equal(sent.body.data[0].body, "Встретимся в 7");
+  assert.equal(sent.body.data[1].body, "event_cancelled");
+  const page = await send(backend, request("GET", `/v1/events/${id}/messages`, { token: "good" }));
+  assert.equal(page.body.data[0].body, "Встретимся в 7");
+
+  const keyless = fakeBackend().backend;
+  delete keyless.messageKey;
+  const refused = await send(keyless, request("POST", `/v1/events/${id}/messages`,
+    { token: "good", body: `{"text":"Hi","client_message_id":"${key}"}` }));
+  assert.equal(refused.status, 503, "without the key nothing is stored in the clear");
+});
+
+test("profile games pass when and cursor through, with the page's next_cursor", async () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+  const { backend, calls } = fakeBackend({ api_profile_games: { data: [{ id: "e1" }], next_cursor: "abc" } as RpcResult });
+  assert.equal((await send(backend, request("GET", `/v1/profiles/${id}/games?when=past`))).status, 401);
+  const page = await send(backend, request("GET", `/v1/profiles/${id}/games?when=past&cursor=abc`, { token: "good" }));
+  assert.deepEqual(page.body, { data: [{ id: "e1" }], next_cursor: "abc" });
+  assert.deepEqual(calls.map((c) => [c.fn, c.args]), [
+    ["api_profile_games", { p_profile_id: id, p_when: "past", p_cursor: "abc" }],
+  ]);
 });

@@ -178,6 +178,39 @@ struct EventDetail: Decodable, Equatable, Sendable {
     var eventTimeZone: TimeZone { TimeZone(identifier: timezone) ?? .gmt }
 }
 
+/// `GET /v1/profiles/:id/games` (ticket 28): events the member hosts or was accepted to.
+/// Cancelled and hidden events are left out by the server.
+struct ProfileGames: Equatable, Sendable {
+    enum When: String, Sendable {
+        case upcoming, past
+    }
+
+    /// The Discover card plus the member's role in it.
+    struct Game: Decodable, Equatable, Identifiable, Sendable {
+        let event: EventSummary
+        let isHost: Bool
+
+        var id: String { event.id }
+
+        private enum CodingKeys: String, CodingKey {
+            case role
+        }
+
+        init(event: EventSummary, isHost: Bool) {
+            self.event = event
+            self.isHost = isHost
+        }
+
+        init(from decoder: Decoder) throws {
+            event = try EventSummary(from: decoder)
+            isHost = try decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .role) == "host"
+        }
+    }
+
+    let items: [Game]
+    let nextCursor: String?
+}
+
 /// `GET /v1/profiles/:id`: what a signed-in member may see of another member.
 struct MemberProfile: Decodable, Equatable, Sendable {
     struct Photo: Decodable, Equatable, Sendable {
