@@ -334,8 +334,13 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
       }
       cursors[name] = value === null ? null : Number(value);
     }
+    // Ticket 24: member picks a private chat between the host and that member.
+    const member = params.get("member");
+    if (member !== null && !new RegExp(`^${UUID}$`, "i").test(member)) {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid member", field_errors: { member: "invalid" } });
+    }
     const result = await ctx.backend.rpc("api_event_messages", {
-      p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after,
+      p_event_id: messages[1], p_before: cursors.before, p_after: cursors.after, p_member: member,
     }, session.token);
     if (result.error) return errorResponse(ctx, result.error);
     return json(ctx, 200, result);
@@ -351,8 +356,11 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     if (!clientId) {
       return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "client_message_id must be a UUID", field_errors: { client_message_id: "invalid" } });
     }
+    const member = memberID(ctx, body);
+    if (member instanceof Response) return member;
     return fromRpc(ctx, await ctx.backend.rpc("api_event_message_send", {
       p_event_id: messages[1], p_text: typeof body.text === "string" ? body.text : null, p_client_id: clientId,
+      p_member: member,
     }, session.token));
   }
 
@@ -361,6 +369,31 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
     const session = await requireSession(ctx);
     if (session instanceof Response) return session;
     return fromRpc(ctx, await ctx.backend.rpc("api_message_delete", { p_message_id: message[1] }, session.token));
+  }
+
+  // Ticket 25: editing an own message and reacting to any message.
+  if (message && method === "PATCH") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_edit", {
+      p_message_id: message[1], p_text: typeof body.text === "string" ? body.text : null,
+    }, session.token));
+  }
+
+  const reaction = path.match(new RegExp(`^/v1/messages/(${UUID})/reaction$`, "i"));
+  if (reaction && method === "PUT") {
+    const session = await requireSession(ctx);
+    if (session instanceof Response) return session;
+    const body = await readJsonObject(ctx);
+    if (body instanceof Response) return body;
+    if (body.emoji !== null && typeof body.emoji !== "string") {
+      return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "emoji must be a string or null", field_errors: { emoji: "invalid" } });
+    }
+    return fromRpc(ctx, await ctx.backend.rpc("api_message_react", {
+      p_message_id: reaction[1], p_emoji: body.emoji,
+    }, session.token));
   }
 
   const hide = path.match(new RegExp(`^/v1/messages/(${UUID})/hide$`, "i"));
@@ -381,7 +414,11 @@ async function route(ctx: Context, path: string, method: string): Promise<Respon
       if (!Number.isSafeInteger(sequence) || (sequence as number) < 0) {
         return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid last_read_sequence", field_errors: { last_read_sequence: "invalid" } });
       }
-      return fromRpc(ctx, await ctx.backend.rpc("api_chat_read", { p_event_id: chatSetting[1], p_sequence: sequence }, session.token));
+      const member = memberID(ctx, body);
+      if (member instanceof Response) return member;
+      return fromRpc(ctx, await ctx.backend.rpc("api_chat_read", {
+        p_event_id: chatSetting[1], p_sequence: sequence, p_member: member,
+      }, session.token));
     }
     if (typeof body.muted !== "boolean") {
       return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "muted must be true or false", field_errors: { muted: "invalid" } });
@@ -855,6 +892,14 @@ async function readJsonObject(ctx: Context): Promise<Record<string, unknown> | R
     // fall through
   }
   return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Body must be a JSON object" });
+}
+
+/** Optional `member_id` of a private chat (ticket 24): null when missing. */
+function memberID(ctx: Context, body: Record<string, unknown>): string | null | Response {
+  const value = body.member_id;
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string" && new RegExp(`^${UUID}$`, "i").test(value)) return value;
+  return errorResponse(ctx, { status: 400, code: "VALIDATION", message: "Invalid member_id", field_errors: { member_id: "invalid" } });
 }
 
 function fromRpc(ctx: Context, result: RpcResult): Response {

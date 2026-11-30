@@ -380,6 +380,13 @@ test("chat routes need a session and pass cursors, text and settings to the data
     ["POST", `/v1/messages/${key}/hide`, "{}"],
     ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":12}'],
     ["PATCH", `/v1/events/${id}/chat-mute`, '{"muted":true}'],
+    // Ticket 24 private chats, ticket 25 edit and reactions.
+    ["GET", `/v1/events/${id}/messages?member=${key}`],
+    ["POST", `/v1/events/${id}/messages`, `{"text":"Hi","client_message_id":"${key}","member_id":"${key}"}`],
+    ["PATCH", `/v1/events/${id}/chat-read`, `{"last_read_sequence":3,"member_id":"${key}"}`],
+    ["PATCH", `/v1/messages/${key}`, '{"text":"See you at 8"}'],
+    ["PUT", `/v1/messages/${key}/reaction`, '{"emoji":"👍"}'],
+    ["PUT", `/v1/messages/${key}/reaction`, '{"emoji":null}'],
   ];
   for (const [method, path, body] of routes) {
     assert.equal((await send(backend, request(method, path, { body }))).status, 401, `${method} ${path} needs a session`);
@@ -387,14 +394,20 @@ test("chat routes need a session and pass cursors, text and settings to the data
   }
   assert.deepEqual(calls.map((c) => [c.fn, c.args, c.token]), [
     ["api_me_chats", {}, "good"],
-    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null }, "good"],
-    ["api_event_messages", { p_event_id: id, p_before: 41, p_after: null }, "good"],
-    ["api_event_messages", { p_event_id: id, p_before: null, p_after: 7 }, "good"],
-    ["api_event_message_send", { p_event_id: id, p_text: "See you at 7", p_client_id: key }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null, p_member: null }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: 41, p_after: null, p_member: null }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: 7, p_member: null }, "good"],
+    ["api_event_message_send", { p_event_id: id, p_text: "See you at 7", p_client_id: key, p_member: null }, "good"],
     ["api_message_delete", { p_message_id: key }, "good"],
     ["api_message_hide", { p_message_id: key }, "good"],
-    ["api_chat_read", { p_event_id: id, p_sequence: 12 }, "good"],
+    ["api_chat_read", { p_event_id: id, p_sequence: 12, p_member: null }, "good"],
     ["api_chat_mute", { p_event_id: id, p_muted: true }, "good"],
+    ["api_event_messages", { p_event_id: id, p_before: null, p_after: null, p_member: key }, "good"],
+    ["api_event_message_send", { p_event_id: id, p_text: "Hi", p_client_id: key, p_member: key }, "good"],
+    ["api_chat_read", { p_event_id: id, p_sequence: 3, p_member: key }, "good"],
+    ["api_message_edit", { p_message_id: key, p_text: "See you at 8" }, "good"],
+    ["api_message_react", { p_message_id: key, p_emoji: "👍" }, "good"],
+    ["api_message_react", { p_message_id: key, p_emoji: null }, "good"],
   ]);
 });
 
@@ -406,6 +419,9 @@ test("chat routes reject bad cursors, client IDs and settings before the databas
     ["POST", `/v1/events/${id}/messages`, '{"text":"hi","client_message_id":"retry-1"}'],
     ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":-1}'],
     ["PATCH", `/v1/events/${id}/chat-mute`, '{"muted":"yes"}'],
+    ["GET", `/v1/events/${id}/messages?member=bob`],
+    ["PATCH", `/v1/events/${id}/chat-read`, '{"last_read_sequence":1,"member_id":7}'],
+    ["PUT", `/v1/messages/${id}/reaction`, '{"emoji":5}'],
   ];
   for (const [method, path, body] of bad) {
     assert.equal((await send(backend, request(method, path, { token: "good", body }))).status, 400, `${method} ${path}`);

@@ -7,6 +7,7 @@ enum EventMessages {
         switch (code, field) {
         case ("length", "title"): return "Title: 5 to 80 characters."
         case ("length", "description"): return "Write at least 20 characters."
+        case ("full", "host_plays"): return "No place is free for you. Add a place first."
         default: return generic(code)
         }
     }

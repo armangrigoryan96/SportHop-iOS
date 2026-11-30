@@ -1,4 +1,4 @@
--- Ticket 14 database tests: People opt-in, city list (filters, blocks, dates, paging, no
+-- Ticket 14/23 database tests: People by home city and stays, city list (filters, blocks, dates, paging, no
 -- locations), skill levels, rate limit and invites.
 -- Plain SQL: run with scripts/test-db.sh. Everything is rolled back.
 \set ON_ERROR_STOP on
@@ -41,7 +41,7 @@ grant execute on all functions in schema pg_temp to anon, authenticated, service
 -- Fixtures ----------------------------------------------------------------------------------------
 insert into auth.users (id, email)
 select gen_random_uuid(), name || '@sc14.test'
-from unnest(array['viewer', 'ann', 'bob', 'cat', 'dan', 'eve', 'hidden', 'nophoto']) name;
+from unnest(array['viewer', 'ann', 'bob', 'cat', 'dan', 'eve', 'gus', 'nophoto']) name;
 insert into t select split_part(email, '@', 1), id from auth.users where email like '%@sc14.test';
 update account_private set account_state = 'active', date_of_birth = '1990-01-01', adult_confirmed_at = now(),
   terms_version = public.current_legal_version('terms'), privacy_version = public.current_legal_version('privacy'),
@@ -55,27 +55,29 @@ insert into profile_languages select id, 'en' from t;
 insert into profile_photos (owner_id, storage_key, slot, review_status)
 select id, name || '/1', 1, 'approved' from t where name <> 'nophoto';
 
--- Opt-in --------------------------------------------------------------------------------------------
+-- Home city and stays (ticket 23) -----------------------------------------------------------------
+-- Real members of a cloud database stay out of the counts (rolled back with the rest).
+update profiles set people_visible = false where id not in (select id from t);
+-- Bob lives in Yerevan and comes to Tbilisi in 10 days; Gus lives here but is in Yerevan now.
+update profiles set home_city_id = 'yerevan' where id = pg_temp.u('bob');
 select pg_temp.as_('viewer');
-select pg_temp.check(public.api_me() #>> '{data,people,visible}' = 'false', 'People is off by default');
-select pg_temp.check(pg_temp.people() = '{}', 'nobody who has not opted in is listed');
+select pg_temp.check(public.api_me() #>> '{data,people,visible}' = 'true', 'everyone is shown by default');
+select pg_temp.check(pg_temp.people() = '{Ann,Cat,Dan,Eve,Gus,Nophoto}', 'members are listed in their home city');
 
 select pg_temp.as_('ann');
-select pg_temp.check(public.api_me_update_people('{"visible": true}') #>> '{data,people,city_id}' = 'tbilisi',
-  'turning People on uses the home city by default');
+select pg_temp.check(public.api_me_update_people('{"visible": true}') #> '{data,people,city_id}' = 'null',
+  'no city means the home city');
+select pg_temp.check(public.api_me_update_people('{"visible": true, "city_id": "tbilisi"}') #> '{data,people,city_id}' = 'null',
+  'a stay in the home city is just home');
 select pg_temp.as_('bob');
 select public.api_me_update_people(jsonb_build_object('visible', true, 'city_id', 'tbilisi',
   'from', (current_date + 10)::text, 'until', (current_date + 20)::text));
 select pg_temp.as_('cat');
-select public.api_me_update_people('{"visible": true, "city_id": "tbilisi"}');
 select public.api_me_update_profile('{"skill_levels": {"football": "advanced"}}');
-select pg_temp.as_('dan');
-select public.api_me_update_people('{"visible": true, "city_id": "tbilisi"}');
 select pg_temp.as_('eve');
-select public.api_me_update_people('{"visible": true, "city_id": "tbilisi"}');
 select public.api_me_update_people('{"visible": false}');
-select pg_temp.as_('nophoto');
-select public.api_me_update_people('{"visible": true, "city_id": "tbilisi"}');
+select pg_temp.as_('gus');
+select public.api_me_update_people('{"visible": true, "city_id": "yerevan"}');
 
 select pg_temp.as_('ann');
 select pg_temp.check(pg_temp.err(public.api_me_update_people('{"visible": "yes"}')) = 'VALIDATION', 'visible must be a boolean');
@@ -101,7 +103,7 @@ select pg_temp.check(public.api_profile(pg_temp.u('cat')) #>> '{data,skill_level
 -- The list ----------------------------------------------------------------------------------------
 select pg_temp.as_('viewer');
 select pg_temp.check(pg_temp.people() = '{Ann,Bob,Cat,Dan,Nophoto}',
-  'opted-in members are listed, with or without a photo; switched off ones are not');
+  'home and arriving members are listed, with or without a photo; hidden and away ones are not');
 select pg_temp.check(pg_temp.people(w => 'now') = '{Ann,Cat,Dan,Nophoto}', '"here now" leaves out people arriving later');
 select pg_temp.check(pg_temp.people(w => 'soon') = '{Bob}', '"arriving soon" shows only people arriving later');
 select pg_temp.check(pg_temp.people('football', 'advanced') = '{Cat}', 'the sport + level filter works');
@@ -113,8 +115,11 @@ select pg_temp.check(not exists (
   'items carry no coordinates, neighbourhood or other fields');
 select pg_temp.check((select bool_and(x->>'first_name' not like '% %')
     from jsonb_array_elements(public.api_city_people('tbilisi', null, null, null, null)->'data') x), 'only first names');
-select pg_temp.check(pg_temp.names(public.api_city_people('yerevan', null, null, null, null)) = '{}',
-  'another city lists nobody from Tbilisi');
+select pg_temp.check(pg_temp.names(public.api_city_people('yerevan', null, null, null, null)) = '{Bob,Gus}',
+  'Yerevan lists Bob at home until he leaves and Gus on his stay');
+select pg_temp.check((select x->'here_from' = 'null' and x->'here_until' = 'null'
+    from jsonb_array_elements(public.api_city_people('tbilisi', null, null, null, null)->'data') x
+    where x->>'first_name' = 'Ann'), 'members at home carry no dates');
 select pg_temp.check(pg_temp.err(public.api_city_people('moscow', null, null, null, null)) = 'NOT_FOUND',
   'a city that is not open for browsing answers 404');
 select pg_temp.as_('ann');
@@ -128,17 +133,24 @@ select pg_temp.as_('dan');
 select pg_temp.check(not ('Viewer' = any (pg_temp.people())), 'the blocked member does not see me either');
 select public.api_me_update_people('{"visible": false}');
 select pg_temp.as_('viewer');
+select public.api_me_update_people('{"visible": false}');
+select pg_temp.as_('ann');
+select pg_temp.check(not ('Viewer' = any (pg_temp.people())), 'others do not see me once I hide');
+select pg_temp.as_('viewer');
 select public.api_me_update_people('{"visible": true}');
 select pg_temp.as_('ann');
-select pg_temp.check('Viewer' = any (pg_temp.people()), 'others see me once I opt in');
+select pg_temp.check('Viewer' = any (pg_temp.people()), 'others see me again once I show myself');
 select pg_temp.as_('dan');
-select pg_temp.check(not ('Viewer' = any (pg_temp.people())), 'the block still hides me after opting in');
+select pg_temp.check(not ('Viewer' = any (pg_temp.people())), 'the block still hides me after showing myself');
 
--- Past "until" dates drop out.
+-- Ended stays: the visitor drops out, the member is back home.
 reset role;
-update profiles set people_until = current_date - 2 where id = pg_temp.u('ann');
+update profiles set people_from = current_date - 5, people_until = current_date - 2 where id = pg_temp.u('bob');
+update profiles set people_city_id = 'yerevan', people_from = current_date - 5, people_until = current_date - 2
+where id = pg_temp.u('ann');
 select pg_temp.as_('viewer');
-select pg_temp.check(not ('Ann' = any (pg_temp.people())), 'a stay that has ended is not listed');
+select pg_temp.check(not ('Bob' = any (pg_temp.people())), 'a stay that has ended is not listed');
+select pg_temp.check('Ann' = any (pg_temp.people()), 'after a stay elsewhere ends, the member is listed at home');
 
 -- Paging: 25 more people, pages of 20 without repeats.
 reset role;
@@ -148,7 +160,7 @@ update account_private set account_state = 'active', date_of_birth = '1990-01-01
   guidelines_version = public.current_legal_version('guidelines'), guidelines_shown_at = now()
 where user_id in (select id from auth.users where email like '%@sc14page.test');
 update profiles p set display_name = 'Page' || split_part(u.email, '@', 1), home_city_id = 'tbilisi',
-  onboarding_state = 'complete', people_visible = true, people_city_id = 'tbilisi', people_listed_at = now()
+  onboarding_state = 'complete', people_listed_at = now()
 from auth.users u where p.id = u.id and u.email like '%@sc14page.test';
 insert into profile_photos (owner_id, storage_key, slot, review_status)
 select id, id::text || '/1', 1, 'approved' from auth.users where email like '%@sc14page.test';
@@ -184,7 +196,7 @@ select pg_temp.check(pg_temp.err(public.api_city_people('tbilisi', null, null, n
 select pg_temp.as_('viewer');
 create temp table ev as select (public.api_event_create(jsonb_build_object(
     'title', 'Football tonight', 'description', 'Friendly five-a-side, all levels welcome.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', pg_temp.at(30), 'end_at', pg_temp.at(32), 'capacity', 8,
     'event_languages', jsonb_build_array('en'), 'payment_mode', 'free', 'price_minor', 0),
@@ -195,7 +207,7 @@ select pg_temp.check(public.api_event_invite((select id from ev), pg_temp.u('cat
 select public.api_event_invite((select id from ev), pg_temp.u('cat'));
 select pg_temp.check(pg_temp.notes('cat', 'event_invite') = 1, 'the invitee gets one inbox item, even if invited twice');
 select pg_temp.check(pg_temp.err(public.api_event_invite((select id from ev), pg_temp.u('eve'))) = 'NOT_FOUND',
-  'members who are not in People cannot be invited');
+  'members who hid themselves cannot be invited');
 select pg_temp.check(pg_temp.err(public.api_event_invite((select id from ev), pg_temp.u('dan'))) = 'NOT_FOUND',
   'a blocked member cannot be invited');
 select pg_temp.as_('cat');

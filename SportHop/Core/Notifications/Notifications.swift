@@ -44,6 +44,7 @@ struct InboxItem: Codable, Equatable, Identifiable, Sendable {
     var text: LocalizedStringKey {
         switch type {
         case "join_request": "New request to join"
+        case "member_joined": "A player joined your event"
         case "request_accepted": "Your request was accepted"
         case "request_declined": "Your request was declined"
         case "request_expired": "Your request expired when the event started"
@@ -64,7 +65,7 @@ struct InboxItem: Codable, Equatable, Identifiable, Sendable {
 
     var systemImage: String {
         switch type {
-        case "join_request", "waitlist_place_open": "person.badge.plus"
+        case "join_request", "waitlist_place_open", "member_joined": "person.badge.plus"
         case "request_accepted": "checkmark.circle"
         case "request_declined", "request_expired", "member_removed", "member_left": "person.badge.minus"
         case "event_cancelled": "xmark.circle"

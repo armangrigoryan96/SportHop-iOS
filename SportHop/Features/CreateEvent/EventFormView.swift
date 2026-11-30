@@ -76,7 +76,7 @@ struct EventFormView: View {
         .sheet(isPresented: $isPickingVenue) {
             if let city {
                 NavigationStack {
-                    VenuePickerView(city: city, current: draft.venue) { draft.venue = $0 }
+                    VenuePickerView(city: city, cities: cities, current: draft.venue) { draft.venue = $0 }
                 }
             }
         }
@@ -96,10 +96,17 @@ struct EventFormView: View {
         }
         .onAppear(perform: prefill)
         .task { if configStore.config == nil { await configStore.load(); prefill() } }
-        .onChange(of: draft.cityID) { old, new in
-            // A place belongs to one city.
-            if old != nil, old != new { draft.venue = nil }
+        // No city picker (ticket 20): the event belongs to the city around its place.
+        .onChange(of: draft.venue) { _, venue in
+            guard let venue, let placeCity = City.nearest(to: venue.lat, venue.lng, in: cities, within: City.eventRadiusMeters),
+                  placeCity.id != draft.cityID else { return }
+            // Keep the clock time the host picked when the time zone changes with the city.
+            if let start = draft.startAt, let old = city?.timeZone, let new = placeCity.timeZone {
+                draft.startAt = start.addingTimeInterval(TimeInterval(old.secondsFromGMT(for: start) - new.secondsFromGMT(for: start)))
+            }
+            draft.cityID = placeCity.id
         }
+        .onChange(of: currency) { _, currency in draft.priceMinor = PriceInput.minorUnits(from: priceText, currency: currency) }
         .onChange(of: priceText) { _, text in draft.priceMinor = PriceInput.minorUnits(from: text, currency: currency) }
     }
 

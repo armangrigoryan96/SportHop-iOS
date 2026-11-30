@@ -9,6 +9,8 @@ enum ChatSignal: Equatable, Sendable {
     case message(eventID: String)
     /// A message became a tombstone.
     case removed(eventID: String, messageID: String)
+    /// An existing message was edited or got a reaction: reload it.
+    case changed(eventID: String, sequence: Int64)
     /// The caller's own membership changed; anything but `accepted` ends chat access.
     case membership(eventID: String, status: String)
     /// The socket came back after a drop: fetch what was missed.
@@ -111,6 +113,11 @@ final class LiveChatRealtime: ChatRealtime {
             guard let eventID = update.record["event_id"]?.stringValue,
                   let id = update.record["id"]?.stringValue else { return nil }
             if update.record["removed_at"]?.stringValue != nil { return .removed(eventID: eventID, messageID: id) }
+            let value = update.record["sequence"]
+            if let sequence = value?.intValue.map(Int64.init) ?? value?.doubleValue.map(Int64.init)
+                ?? value?.stringValue.flatMap(Int64.init) {
+                return .changed(eventID: eventID, sequence: sequence)
+            }
             return .message(eventID: eventID)
         case .delete:
             // Purged after the archive closed; the next read answers 404.

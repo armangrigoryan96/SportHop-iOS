@@ -4,6 +4,8 @@ import SwiftUI
 /// roster, with Report and Block.
 struct MemberProfileView: View {
     let userID: String
+    /// Opened inside an event where the two can write privately (ticket 24).
+    var privateChat: PrivateChatLink?
     @Environment(\.eventService) private var service
     @Environment(\.safetyService) private var safety
     @Environment(\.dismiss) private var dismiss
@@ -12,6 +14,7 @@ struct MemberProfileView: View {
     @State private var reporting: ReportTarget?
     @State private var confirmsBlock = false
     @State private var blockFailed = false
+    @State private var showsChat = false
 
     var body: some View {
         LoadStateView(
@@ -36,6 +39,24 @@ struct MemberProfileView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if let privateChat, case .loaded = state {
+                Button { showsChat = true } label: {
+                    Label("Message privately", systemImage: "bubble.left")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
+                .padding(.horizontal, Theme.Spacing.medium)
+                .padding(.vertical, Theme.Spacing.small)
+                .background(.regularMaterial)
+            }
+        }
+        .navigationDestination(isPresented: $showsChat) {
+            if let privateChat {
+                ConversationView(eventID: privateChat.eventID, title: privateChat.eventTitle,
+                                 memberID: privateChat.memberID, peerName: profileName)
+            }
+        }
         .sheet(item: $reporting) { target in
             NavigationStack { ReportView(target: target) }
         }
@@ -52,6 +73,11 @@ struct MemberProfileView: View {
             Text("Check your connection and try again.")
         }
         .task { await load() }
+    }
+
+    private var profileName: String? {
+        if case .loaded(let profile) = state { return profile.displayName }
+        return nil
     }
 
     private func block() async {

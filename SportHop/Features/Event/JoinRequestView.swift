@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Asks for a place (or a waitlist spot). Shows the cost and cancellation terms first; nothing is
-/// paid before the host accepts. The answer says whether the request is pending or waitlisted.
+/// paid now. The answer says whether the player is in (instant joining, ticket 21), pending or
+/// waitlisted.
 struct JoinRequestView: View {
     let event: EventDetail
     let onDone: () -> Void
@@ -18,6 +19,7 @@ struct JoinRequestView: View {
 
     private var trimmed: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isWaitlist: Bool { event.viewer.action == .joinWaitlist }
+    private var joinsAtOnce: Bool { !isWaitlist && event.autoAccept == true }
 
     var body: some View {
         ScrollView {
@@ -33,7 +35,7 @@ struct JoinRequestView: View {
         .tint(Theme.Colors.primary)
         .foregroundStyle(Theme.Colors.textPrimary)
         .background(Theme.Colors.background)
-        .navigationTitle(isWaitlist ? "Join waitlist" : "Request to join")
+        .navigationTitle(isWaitlist ? "Join waitlist" : joinsAtOnce ? "Join" : "Request to join")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -54,7 +56,8 @@ struct JoinRequestView: View {
             Text("Cost")
                 .font(Theme.Fonts.headline)
             PriceLabel(money: event.price)
-            Text("No payment now. If the host accepts you, they share how to pay.")
+            Text(joinsAtOnce ? "No payment now. Once you're in, the host shares how to pay."
+                             : "No payment now. If the host accepts you, they share how to pay.")
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(Theme.Colors.textMuted)
             if !event.cancellationNote.isEmpty {
@@ -76,7 +79,7 @@ struct JoinRequestView: View {
         Button {
             Task { await send() }
         } label: {
-            if isBusy { ProgressView().tint(Theme.Colors.onPrimary) } else { Text("Send request") }
+            if isBusy { ProgressView().tint(Theme.Colors.onPrimary) } else { Text(joinsAtOnce ? "Join" : "Send request") }
         }
         .buttonStyle(.primary)
         .frame(maxWidth: .infinity)
@@ -93,6 +96,7 @@ struct JoinRequestView: View {
             case .accepted:
                 Label("You're in", systemImage: "checkmark.circle")
                     .font(Theme.Fonts.headline)
+                Text("You can open the event chat now.")
             default:
                 Label("Request pending", systemImage: "hourglass")
                     .font(Theme.Fonts.headline)

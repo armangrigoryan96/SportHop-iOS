@@ -1,7 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// One row of the Chat tab (`GET /v1/me/chats`). Never carries message text.
+/// One row of the Chat tab (`GET /v1/me/chats`). Never carries message text. A private chat between
+/// the host and one member has `threadMemberID` and the other person in `peer`.
 struct ChatSummary: Codable, Equatable, Identifiable, Sendable {
     let eventID: String
     let title: String
@@ -18,11 +19,13 @@ struct ChatSummary: Codable, Equatable, Identifiable, Sendable {
     let availableUntil: Date
     let lastActivityAt: Date
     let lastSequence: Int64
-    let lastReadSequence: Int64
-    let unreadCount: Int
+    var lastReadSequence: Int64
+    var unreadCount: Int
     let muted: Bool
+    var threadMemberID: String?
+    var peer: ChatMessage.Author?
 
-    var id: String { eventID }
+    var id: String { eventID + "/" + (threadMemberID ?? "") }
     var eventTimeZone: TimeZone { TimeZone(identifier: timezone) ?? .gmt }
 
     enum CodingKeys: String, CodingKey {
@@ -38,6 +41,8 @@ struct ChatSummary: Codable, Equatable, Identifiable, Sendable {
         case lastSequence = "last_sequence"
         case lastReadSequence = "last_read_sequence"
         case unreadCount = "unread_count"
+        case threadMemberID = "thread_member_id"
+        case peer
     }
 }
 
@@ -71,9 +76,24 @@ struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
     let createdAt: Date
     /// Own messages only: matches a local pending message to its stored copy.
     let clientMessageID: String?
+    var edited = false
+    /// One entry per emoji, in the order they were first used.
+    var reactions: [Reaction] = []
+
+    struct Reaction: Codable, Equatable, Sendable {
+        let emoji: String
+        let count: Int
+        /// The caller's own reaction (one per member).
+        let mine: Bool
+    }
+
+    /// The reactions members can pick; a double tap gives the first.
+    static let reactionChoices = ["👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "👎"]
+
+    var myReaction: String? { reactions.first(where: \.mine)?.emoji }
 
     enum CodingKeys: String, CodingKey {
-        case id, sequence, kind, author, mine, body, removed
+        case id, sequence, kind, author, mine, body, removed, edited, reactions
         case createdAt = "created_at"
         case clientMessageID = "client_message_id"
     }
@@ -87,6 +107,24 @@ struct ChatMessage: Codable, Equatable, Identifiable, Sendable {
         case "event_venue_changed": return "The venue changed. Check the details."
         default: return "The event was updated."
         }
+    }
+}
+
+extension ChatMessage {
+    /// Saved copies from before edits and reactions have neither field.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        sequence = try container.decode(Int64.self, forKey: .sequence)
+        kind = try container.decode(Kind.self, forKey: .kind)
+        author = try container.decodeIfPresent(Author.self, forKey: .author)
+        mine = try container.decode(Bool.self, forKey: .mine)
+        body = try container.decodeIfPresent(String.self, forKey: .body)
+        removed = try container.decode(Bool.self, forKey: .removed)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        clientMessageID = try container.decodeIfPresent(String.self, forKey: .clientMessageID)
+        edited = try container.decodeIfPresent(Bool.self, forKey: .edited) ?? false
+        reactions = try container.decodeIfPresent([Reaction].self, forKey: .reactions) ?? []
     }
 }
 
@@ -104,14 +142,19 @@ enum ChatPageRequest: Equatable, Sendable {
     case after(Int64)
 }
 
+/// `memberID` picks the private chat between the host and that member; nil is the event chat.
 protocol ChatService: Sendable {
     func chats() async throws -> [ChatSummary]
-    func messages(eventID: String, _ request: ChatPageRequest) async throws -> ChatPage
-    func send(eventID: String, text: String, clientMessageID: String) async throws -> ChatMessage
+    func messages(eventID: String, memberID: String?, _ request: ChatPageRequest) async throws -> ChatPage
+    func send(eventID: String, memberID: String?, text: String, clientMessageID: String) async throws -> ChatMessage
     func delete(messageID: String) async throws -> ChatMessage
+    /// Own messages only, while the chat is writable.
+    func edit(messageID: String, text: String) async throws -> ChatMessage
+    /// Sets the caller's one reaction; nil removes it.
+    func react(messageID: String, emoji: String?) async throws -> ChatMessage
     /// "Delete for me": hidden from the caller's own view on every device.
     func hide(messageID: String) async throws
-    func markRead(eventID: String, through sequence: Int64) async throws
+    func markRead(eventID: String, memberID: String?, through sequence: Int64) async throws
     func setMuted(eventID: String, _ muted: Bool) async throws -> Bool
 }
 
@@ -121,18 +164,36 @@ struct LiveChatService: ChatService {
     private struct SendBody: Encodable {
         let text: String
         let clientMessageID: String
+        let memberID: String?
 
         enum CodingKeys: String, CodingKey {
             case text
             case clientMessageID = "client_message_id"
+            case memberID = "member_id"
         }
     }
 
     private struct ReadBody: Encodable {
         let lastReadSequence: Int64
+        let memberID: String?
 
         enum CodingKeys: String, CodingKey {
             case lastReadSequence = "last_read_sequence"
+            case memberID = "member_id"
+        }
+    }
+
+    private struct EditBody: Encodable {
+        let text: String
+    }
+
+    /// Sends `null` to remove the reaction.
+    private struct ReactBody: Encodable {
+        let emoji: String?
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(["emoji": emoji])
         }
     }
 
@@ -145,19 +206,32 @@ struct LiveChatService: ChatService {
         return envelope.data
     }
 
-    func messages(eventID: String, _ request: ChatPageRequest) async throws -> ChatPage {
-        let query: [URLQueryItem] = switch request {
+    func messages(eventID: String, memberID: String?, _ request: ChatPageRequest) async throws -> ChatPage {
+        var query: [URLQueryItem] = switch request {
         case .latest: []
         case .before(let sequence): [URLQueryItem(name: "before", value: String(sequence))]
         case .after(let sequence): [URLQueryItem(name: "after", value: String(sequence))]
         }
+        if let memberID { query.append(URLQueryItem(name: "member", value: memberID)) }
         let envelope: APIEnvelope<[ChatMessage]> = try await client.get("v1/events/\(eventID)/messages", query: query)
         return ChatPage(messages: envelope.data, nextCursor: envelope.nextCursor.flatMap { Int64($0) })
     }
 
-    func send(eventID: String, text: String, clientMessageID: String) async throws -> ChatMessage {
+    func send(eventID: String, memberID: String?, text: String, clientMessageID: String) async throws -> ChatMessage {
         let envelope: APIEnvelope<ChatMessage> = try await client.post(
-            "v1/events/\(eventID)/messages", body: SendBody(text: text, clientMessageID: clientMessageID))
+            "v1/events/\(eventID)/messages", body: SendBody(text: text, clientMessageID: clientMessageID, memberID: memberID))
+        return envelope.data
+    }
+
+    func edit(messageID: String, text: String) async throws -> ChatMessage {
+        let envelope: APIEnvelope<ChatMessage> = try await client.send(
+            "v1/messages/\(messageID)", method: "PATCH", body: EditBody(text: text))
+        return envelope.data
+    }
+
+    func react(messageID: String, emoji: String?) async throws -> ChatMessage {
+        let envelope: APIEnvelope<ChatMessage> = try await client.send(
+            "v1/messages/\(messageID)/reaction", method: "PUT", body: ReactBody(emoji: emoji))
         return envelope.data
     }
 
@@ -170,9 +244,9 @@ struct LiveChatService: ChatService {
         let _: APIEnvelope<IgnoredData> = try await client.send("v1/messages/\(messageID)/hide", method: "POST")
     }
 
-    func markRead(eventID: String, through sequence: Int64) async throws {
+    func markRead(eventID: String, memberID: String?, through sequence: Int64) async throws {
         let _: APIEnvelope<IgnoredData> = try await client.send(
-            "v1/events/\(eventID)/chat-read", method: "PATCH", body: ReadBody(lastReadSequence: sequence))
+            "v1/events/\(eventID)/chat-read", method: "PATCH", body: ReadBody(lastReadSequence: sequence, memberID: memberID))
     }
 
     func setMuted(eventID: String, _ muted: Bool) async throws -> Bool {
@@ -184,11 +258,17 @@ struct LiveChatService: ChatService {
 
 struct UnconfiguredChatService: ChatService {
     func chats() async throws -> [ChatSummary] { throw APIError.notConfigured }
-    func messages(eventID: String, _ request: ChatPageRequest) async throws -> ChatPage { throw APIError.notConfigured }
-    func send(eventID: String, text: String, clientMessageID: String) async throws -> ChatMessage { throw APIError.notConfigured }
+    func messages(eventID: String, memberID: String?, _ request: ChatPageRequest) async throws -> ChatPage {
+        throw APIError.notConfigured
+    }
+    func send(eventID: String, memberID: String?, text: String, clientMessageID: String) async throws -> ChatMessage {
+        throw APIError.notConfigured
+    }
     func delete(messageID: String) async throws -> ChatMessage { throw APIError.notConfigured }
+    func edit(messageID: String, text: String) async throws -> ChatMessage { throw APIError.notConfigured }
+    func react(messageID: String, emoji: String?) async throws -> ChatMessage { throw APIError.notConfigured }
     func hide(messageID: String) async throws { throw APIError.notConfigured }
-    func markRead(eventID: String, through sequence: Int64) async throws { throw APIError.notConfigured }
+    func markRead(eventID: String, memberID: String?, through sequence: Int64) async throws { throw APIError.notConfigured }
     func setMuted(eventID: String, _ muted: Bool) async throws -> Bool { throw APIError.notConfigured }
 }
 

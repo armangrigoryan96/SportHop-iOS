@@ -8,6 +8,7 @@ actor FakeChatService: ChatService {
     var failNext: APIError?
     var failSends: APIError?
     var marked: [Int64] = []
+    var requestedMembers: [String?] = []
     private var sequence: Int64 = 0
 
     func seed(_ count: Int, author: String = "u2") {
@@ -31,8 +32,9 @@ actor FakeChatService: ChatService {
 
     func chats() async throws -> [ChatSummary] { [] }
 
-    func messages(eventID: String, _ request: ChatPageRequest) async throws -> ChatPage {
+    func messages(eventID: String, memberID: String?, _ request: ChatPageRequest) async throws -> ChatPage {
         try check()
+        requestedMembers.append(memberID)
         let size = 30
         switch request {
         case .latest, .before:
@@ -46,7 +48,7 @@ actor FakeChatService: ChatService {
         }
     }
 
-    func send(eventID: String, text: String, clientMessageID: String) async throws -> ChatMessage {
+    func send(eventID: String, memberID: String?, text: String, clientMessageID: String) async throws -> ChatMessage {
         try check()
         if let failSends { throw failSends }
         if let existing = stored.first(where: { $0.clientMessageID == clientMessageID }) { return existing }
@@ -64,12 +66,29 @@ actor FakeChatService: ChatService {
         return stored[index]
     }
 
+    func edit(messageID: String, text: String) async throws -> ChatMessage {
+        try check()
+        guard let index = stored.firstIndex(where: { $0.id == messageID }) else { throw APIError.notFound }
+        let old = stored[index]
+        stored[index] = ChatMessage(id: old.id, sequence: old.sequence, kind: old.kind, author: old.author, mine: old.mine,
+                                    body: text, removed: false, createdAt: old.createdAt, clientMessageID: old.clientMessageID,
+                                    edited: true)
+        return stored[index]
+    }
+
+    func react(messageID: String, emoji: String?) async throws -> ChatMessage {
+        try check()
+        guard let index = stored.firstIndex(where: { $0.id == messageID }) else { throw APIError.notFound }
+        stored[index].reactions = emoji.map { [.init(emoji: $0, count: 1, mine: true)] } ?? []
+        return stored[index]
+    }
+
     func hide(messageID: String) async throws {
         try check()
         stored.removeAll { $0.id == messageID }
     }
 
-    func markRead(eventID: String, through sequence: Int64) async throws { marked.append(sequence) }
+    func markRead(eventID: String, memberID: String?, through sequence: Int64) async throws { marked.append(sequence) }
     func setMuted(eventID: String, _ muted: Bool) async throws -> Bool { muted }
 }
 
@@ -215,6 +234,46 @@ struct ChatTests {
         #expect(model.status == .ready)
         await model.handle(.membership(eventID: "e", status: "removed"))
         #expect(model.status == .unavailable && model.messages.isEmpty)
+    }
+
+    @Test func editsAndReactionsReplaceTheMessageInPlace() async throws {
+        let service = FakeChatService()
+        await service.seed(2)
+        let model = ConversationModel(eventID: "e", service: service, cache: Self.cache())
+        await model.refresh()
+        let first = model.messages[0]
+        await model.react(first, emoji: "👍")
+        #expect(model.messages[0].myReaction == "👍")
+        // The same emoji again takes it back.
+        await model.react(model.messages[0], emoji: "👍")
+        #expect(model.messages[0].reactions.isEmpty)
+        #expect(await model.edit(model.messages[1], text: "changed"))
+        #expect(model.messages[1].body == "changed" && model.messages[1].edited && model.messages.count == 2)
+        #expect(!(await model.edit(model.messages[1], text: "   ")))
+    }
+
+    @Test func changedSignalReloadsAMessageAlreadyOnScreen() async throws {
+        let service = FakeChatService()
+        await service.seed(3)
+        let model = ConversationModel(eventID: "e", service: service, cache: Self.cache())
+        await model.refresh()
+        _ = try await service.edit(messageID: model.messages[0].id, text: "new text")
+        await model.handle(.changed(eventID: "e", sequence: model.messages[0].sequence))
+        #expect(model.messages[0].body == "new text" && model.messages.count == 3)
+    }
+
+    @Test func privateChatAsksForItsMember() async throws {
+        let service = FakeChatService()
+        await service.seed(1)
+        let model = ConversationModel(eventID: "e", memberID: "ann", service: service, cache: Self.cache())
+        await model.refresh()
+        #expect(await service.requestedMembers == ["ann"])
+    }
+
+    @Test func oldSavedMessagesDecodeWithoutEditsAndReactions() throws {
+        let json = #"{"id":"a","sequence":1,"kind":"user","mine":false,"body":"x","removed":false,"created_at":0}"#
+        let message = try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
+        #expect(!message.edited && message.reactions.isEmpty)
     }
 
     @Test func muteComesFromTheServer() async throws {

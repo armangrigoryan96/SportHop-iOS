@@ -1,44 +1,5 @@
 import SwiftUI
 
-/// City switcher over the map ("📍 Tbilisi ⌄"). The choice is remembered.
-struct CityMenu: View {
-    let cities: [City]
-    let selectedID: String
-    let onSelect: (String) -> Void
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        Menu {
-            ForEach(cities) { city in
-                Button {
-                    onSelect(city.id)
-                } label: {
-                    if city.id == selectedID {
-                        Label(city.names.name(for: locale), systemImage: "checkmark")
-                    } else {
-                        Text(verbatim: city.names.name(for: locale))
-                    }
-                }
-            }
-        } label: {
-            // "📍 Tbilisi ⌄" capsule from the Discover reference.
-            HStack(spacing: Theme.Spacing.small) {
-                Image(systemName: "mappin.and.ellipse")
-                Text(verbatim: cities.first { $0.id == selectedID }?.names.name(for: locale) ?? "")
-                Image(systemName: "chevron.down")
-                    .font(Theme.Fonts.caption.weight(.semibold))
-            }
-            .font(Theme.Fonts.headline)
-            .foregroundStyle(Theme.Colors.textPrimary)
-            .padding(.horizontal, Theme.Spacing.medium)
-            .frame(minHeight: Theme.minTapTarget)
-            .floatingCapsule()
-        }
-        .accessibilityLabel(Text("City"))
-        .accessibilityValue(Text(verbatim: cities.first { $0.id == selectedID }?.names.name(for: locale) ?? ""))
-    }
-}
-
 struct NoResultsView: View {
     let hasFilters: Bool
     let clear: () -> Void
@@ -89,7 +50,7 @@ extension EventCardModel {
     )
 }
 
-/// Why the distance filter fell back to the city, and the active map area or distance (tap to clear).
+/// Why the distance filter fell back to the map area, and the active distance (tap to clear).
 struct AreaNotices: View {
     let model: DiscoverModel
 
@@ -104,8 +65,6 @@ struct AreaNotices: View {
         }
         if model.isNearSearch, let radius = model.filters.radiusKm {
             areaChip(Text("Within \(radius) km of you"))
-        } else if model.isAreaSearch {
-            areaChip(Text("In the map area"))
         }
     }
 
@@ -123,7 +82,7 @@ struct AreaNotices: View {
             .floatingCapsule()
         }
         .buttonStyle(.plain)
-        .accessibilityHint(Text("Shows the whole city again"))
+        .accessibilityHint(Text("Shows the map area again"))
     }
 }
 

@@ -25,7 +25,7 @@ begin
   perform set_config('request.jwt.claim.sub', host::text, false);
   ev := (public.api_event_create(jsonb_build_object(
     'title', 'Race to the last spot', 'description', 'Twenty approvals for one remaining place.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', now() + interval '2 days', 'end_at', now() + interval '2 days 2 hours', 'capacity', 2,
     'event_languages', jsonb_build_array('en')), gen_random_uuid())->'data'->>'id')::uuid;

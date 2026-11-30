@@ -154,7 +154,7 @@ end $$;
 -- Validation
 select pg_temp.check((public.api_events_search(f.p)->'error'->'field_errors') ? f.field, 'rejects ' || f.p::text)
 from (values
-  ('{}'::jsonb, 'city'),
+  ('{}'::jsonb, 'bbox'),
   ('{"city": "moscow"}', 'city'),
   ('{"city": "tbilisi", "from": "2030-01-01", "to": "2030-04-01"}', 'to'),
   ('{"city": "tbilisi", "from": "2030-01-05", "to": "2030-01-01"}', 'to'),
@@ -166,6 +166,18 @@ from (values
   ('{"city": "tbilisi", "near": {"lat": 41.7, "lng": 44.8, "radius_km": 3}}', 'near'),
   ('{"city": "tbilisi", "cursor": "not base64!"}', 'cursor')
 ) f(p, field);
+
+-- Without a city (ticket 20): the map area decides, across cities.
+select pg_temp.check((select string_agg(x, ',' order by x) from unnest(string_to_array(
+      pg_temp.search('{"bbox": {"min_lat": 39.5, "min_lng": 43.5, "max_lat": 42.5, "max_lng": 46}}'), ',')) x)
+    = 'far,full,soon,tennis,waitlist,yerevan',
+  'a map area covering both cities shows Tbilisi and Yerevan games');
+select pg_temp.check(pg_temp.search('{"bbox": {"min_lat": 40, "min_lng": 44.3, "max_lat": 40.4, "max_lng": 44.7}, "view": "map"}')
+    = 'yerevan', 'a map area over Yerevan shows only its games');
+select pg_temp.check(pg_temp.search('{"near": {"lat": 40.18, "lng": 44.5, "radius_km": 10}}') = 'yerevan',
+  'a distance works without a city');
+select pg_temp.check((public.api_events_search('{"bbox": {"min_lat": 10, "min_lng": 10, "max_lat": 80, "max_lng": 80}}')
+    ->'error'->'field_errors') ? 'bbox', 'a map area is at most 60° per side');
 
 -- Search: members ----------------------------------------------------------------------------------
 select pg_temp.act_as((select id from t where name = 'viewer'));
@@ -210,6 +222,12 @@ select pg_temp.check((select jsonb_array_length(d->'roster') = 2 and d->'host'->
     and d->'host' ? 'photo_id' and d::text not like '%SECRET%'
   from (select public.api_event_detail((select id from e where name = 'soon'))->'data' d) x),
   'member details: host profile and accepted roster, still no private fields');
+reset role;
+update profile_sports set skill_level = 'advanced' where user_id = (select id from t where name = 'host') and sport_id = 'football';
+select pg_temp.act_as((select id from t where name = 'viewer'));
+select pg_temp.check((select jsonb_agg(r->>'level' order by r->>'role') = '["advanced", null]'
+  from jsonb_array_elements(public.api_event_detail((select id from e where name = 'soon'))->'data'->'roster') r),
+  'each roster member carries their level in the event sport (ticket 22)');
 select pg_temp.check(pg_temp.action(n) = a, n || ' → ' || a)
 from (values ('soon', 'request'), ('full', 'full'), ('waitlist', 'join_waitlist'), ('started', 'started'),
   ('ended', 'ended'), ('cancelled', 'cancelled')) v(n, a);

@@ -5,7 +5,8 @@ import SwiftUI
 /// from the map (a tapped park or stadium fills both) and never replace what the host typed.
 /// Coordinates describe the venue, never anyone's location.
 struct VenuePinView: View {
-    let city: City
+    /// Cities open for events; the pin must lie near one of them, which becomes the event city.
+    let cities: [City]
     let current: VenueChoice?
     let onDone: (VenueChoice) -> Void
 
@@ -30,12 +31,11 @@ struct VenuePinView: View {
     private static let nameLimit = CharacterLimit(min: 1, max: 120)
     private static let addressLimit = CharacterLimit(min: 1, max: 300)
 
-    init(city: City, current: VenueChoice?, onDone: @escaping (VenueChoice) -> Void) {
-        self.city = city
+    init(cities: [City], start: CLLocationCoordinate2D, current: VenueChoice?, onDone: @escaping (VenueChoice) -> Void) {
+        self.cities = cities
         self.current = current
         self.onDone = onDone
-        let start = current.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
-            ?? CLLocationCoordinate2D(latitude: city.location.lat, longitude: city.location.lng)
+        let start = current.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) } ?? start
         let region = MKCoordinateRegion(center: start, latitudinalMeters: 1500, longitudinalMeters: 1500)
         _position = State(initialValue: .region(region))
         _center = State(initialValue: start)
@@ -47,10 +47,16 @@ struct VenuePinView: View {
         _isPublicPlace = State(initialValue: current != nil)
     }
 
+    /// The city the event will belong to; nil when the pin is far from every open city.
+    private var pinCity: City? {
+        City.nearest(to: center.latitude, center.longitude, in: cities, within: City.eventRadiusMeters)
+    }
+
     private var canSave: Bool {
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
         let trimmedAddress = address.trimmingCharacters(in: .whitespaces)
         return Self.nameLimit.isValid(trimmedName) && Self.addressLimit.isValid(trimmedAddress) && isPublicPlace
+            && pinCity != nil
     }
 
     var body: some View {
@@ -65,6 +71,12 @@ struct VenuePinView: View {
                     Text(locationNotice)
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Colors.textMuted)
+                }
+                if pinCity == nil {
+                    Label("SportHop isn't available here yet. Place the pin in a city where it's open.",
+                          systemImage: "exclamationmark.circle")
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.error)
                 }
 
                 FormField(label: "Place name", text: $name, limit: Self.nameLimit)

@@ -19,6 +19,16 @@ struct DiscoverView: View {
     @State private var isShowingInbox = false
     @State private var isShowingProfile = false
 
+    /// "Who's in town" lists the city closest to the map area.
+    private var peopleCityID: String? {
+        guard let center = model?.areaCenter else { return nil }
+        return City.nearest(to: center.latitude, center.longitude, in: configStore.config?.browsableCities ?? [])?.id
+    }
+
+    private var homeCity: City? {
+        configStore.config?.cities.first { $0.id == session.me?.profile.homeCityID }
+    }
+
     private var mainPhotoID: String? {
         session.isSignedIn ? session.me?.photos.first { $0.slot == 1 }?.id : nil
     }
@@ -105,17 +115,18 @@ struct DiscoverView: View {
             if model == nil {
                 let discover = DiscoverModel(service: eventService, location: DeviceLocationProvider())
                 model = discover
-                peopleModel = PeopleModel(service: peopleService, cityID: discover.cityID)
-                discover.useHomeCity(session.me?.profile.homeCityID)
+                peopleModel = PeopleModel(service: peopleService, cityID: peopleCityID ?? "tbilisi")
+                discover.useHomeCity(homeCity)
+                await discover.placeAtUser()
             }
             await model?.loadIfNeeded()
             // Faces for the "Who's in town" button.
             if session.isSignedIn { await peopleModel?.loadIfNeeded() }
         }
-        .onChange(of: session.me?.profile.homeCityID) { _, id in
-            model?.useHomeCity(id)
+        .onChange(of: homeCity) { _, city in
+            model?.useHomeCity(city)
         }
-        .onChange(of: model?.cityID) { _, id in
+        .onChange(of: peopleCityID) { _, id in
             guard let id else { return }
             peopleModel?.setCity(id)
             if isShowingPeople, session.isSignedIn { trackPeopleViewed() }
@@ -126,9 +137,6 @@ struct DiscoverView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .peopleSettingChanged)) { _ in
             Task { await peopleModel?.reload() }
-        }
-        .onChange(of: configStore.config?.browsableCities) { _, cities in
-            model?.validateCity(in: cities ?? [])
         }
         // Avatars and rosters depend on being signed in.
         .onChange(of: session.isSignedIn) { _, signedIn in
@@ -158,12 +166,12 @@ struct DiscoverView: View {
     }
 
     private func openPerson(_ person: PersonSummary) {
-        analytics.track(.peopleProfileOpened, cityID: model?.cityID)
+        analytics.track(.peopleProfileOpened, cityID: peopleCityID)
         openedPersonID = person.id
     }
 
     private func trackPeopleViewed() {
-        analytics.track(.peopleListViewed, cityID: model?.cityID)
+        analytics.track(.peopleListViewed, cityID: peopleCityID)
     }
 }
 
@@ -203,8 +211,6 @@ private struct DiscoverContent: View {
     @Environment(\.locale) private var locale
     @State private var mapFailed = false
 
-    private var city: City? { config?.cities.first { $0.id == model.cityID } }
-
     var body: some View {
         switch model.mode {
         case .map: mapScreen
@@ -217,30 +223,11 @@ private struct DiscoverContent: View {
     private var topControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Spacing.small) {
-                    cityMenu
-                    Spacer(minLength: 0)
-                    PeoplePill(people: peopleModel.items, action: showPeople)
-                }
-                HStack(spacing: Theme.Spacing.small) {
-                    cityMenu
-                    Spacer(minLength: 0)
-                    PeoplePill(people: peopleModel.items, showsFaces: false, action: showPeople)
-                }
-                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                    cityMenu
-                    PeoplePill(people: peopleModel.items, showsFaces: false, action: showPeople)
-                }
+                PeoplePill(people: peopleModel.items, action: showPeople)
+                PeoplePill(people: peopleModel.items, showsFaces: false, action: showPeople)
             }
             filterBar
             AreaNotices(model: model)
-        }
-    }
-
-    @ViewBuilder
-    private var cityMenu: some View {
-        if let cities = config?.browsableCities, !cities.isEmpty {
-            CityMenu(cities: cities, selectedID: model.cityID, onSelect: model.selectCity)
         }
     }
 
@@ -351,14 +338,6 @@ private struct DiscoverContent: View {
 
     @ViewBuilder
     private var mapNotices: some View {
-        if model.pendingBounds != nil {
-            Button("Search this area", systemImage: "arrow.clockwise", action: model.searchPendingArea)
-                .font(Theme.Fonts.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .padding(.horizontal, Theme.Spacing.medium)
-                .frame(minHeight: Theme.minTapTarget)
-                .floatingCapsule()
-        }
         if model.mapPhase == .loading {
             ProgressView()
                 .padding(Theme.Spacing.medium)
@@ -420,8 +399,7 @@ private struct DiscoverContent: View {
             events: model.mapItems,
             selectedID: model.selectedEventID,
             avatars: pinAvatars,
-            cityCenter: city.map { CLLocationCoordinate2D(latitude: $0.location.lat, longitude: $0.location.lng) }
-                ?? CLLocationCoordinate2D(latitude: 41.7151, longitude: 44.8271),
+            center: model.center,
             recenterToken: model.recenterToken,
             userFocus: model.userFocus,
             showsUserLocation: model.showsUserLocation,
@@ -492,7 +470,7 @@ private struct DiscoverContent: View {
     // MARK: - Shared
 
     private var hasFilters: Bool {
-        model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty || model.isAreaSearch
+        model.filters.activeCount > 0 || !model.filters.sportIDs.isEmpty
     }
 
     private func card(for event: EventSummary) -> some View {

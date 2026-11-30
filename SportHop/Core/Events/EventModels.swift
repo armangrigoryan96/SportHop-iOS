@@ -102,10 +102,10 @@ struct EventFilters: Equatable, Sendable {
     }
 }
 
-/// Visible map rectangle sent as `bbox` ("Search this area").
+/// Map rectangle sent as `bbox`.
 struct MapBounds: Equatable, Sendable {
-    /// The server accepts at most 2° per side.
-    static let maxSpan = 2.0
+    /// The server accepts at most 60° per side for a search without a city (ticket 20).
+    static let maxSpan = 60.0
 
     let minLat: Double
     let minLng: Double
@@ -120,6 +120,15 @@ struct MapBounds: Equatable, Sendable {
         maxLat = min(centerLat + halfLat, 90)
         minLng = max(centerLng - halfLng, -180)
         maxLng = min(centerLng + halfLng, 180)
+    }
+
+    var centerLat: Double { (minLat + maxLat) / 2 }
+    var centerLng: Double { (minLng + maxLng) / 2 }
+
+    /// The same center with each side `factor` times longer, so small pans stay inside.
+    func scaled(_ factor: Double) -> MapBounds {
+        MapBounds(centerLat: centerLat, centerLng: centerLng,
+                  latSpan: (maxLat - minLat) * factor, lngSpan: (maxLng - minLng) * factor)
     }
 
     /// True when `other` lies inside these bounds, allowing a small margin so tiny drags
@@ -139,14 +148,14 @@ struct EventQuery: Equatable, Sendable {
         case list, map
     }
 
-    var cityID: String
+    /// The map area searched; Discover always has one. There is no city: the map decides (ticket 20).
     var filters = EventFilters()
     var bounds: MapBounds?
     /// Current location for the distance filter; used for this query only, never stored.
     var near: EventSummary.Location?
 
     func queryItems(view: View, cursor: String? = nil) -> [URLQueryItem] {
-        var items = [URLQueryItem(name: "city", value: cityID)]
+        var items: [URLQueryItem] = []
         if let from = filters.fromDay { items.append(.init(name: "from", value: from)) }
         if let until = filters.toDay { items.append(.init(name: "to", value: until)) }
         if !filters.sportIDs.isEmpty { items.append(.init(name: "sport", value: filters.sportIDs.sorted().joined(separator: ","))) }

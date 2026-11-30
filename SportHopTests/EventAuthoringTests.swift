@@ -38,6 +38,7 @@ struct EventAuthoringTests {
         #expect(venue["name"] as? String == "Vake pitch")
         #expect(venue["lat"] as? Double == 41.71)
         #expect(body["currency"] == nil, "currency always comes from the city on the server")
+        #expect(body["auto_accept"] as? Bool == true, "players join right away unless the host turns it off")
     }
 
     @Test func emptyFieldsAreSentAsNullSoTheyClear() throws {
@@ -76,7 +77,7 @@ struct EventAuthoringTests {
           "start_at": "2027-01-15T08:00:00+00:00", "end_at": "2027-01-15T10:00:00+00:00", "timezone": "Asia/Tbilisi",
           "capacity": 10, "beginner_friendly": true, "event_languages": ["en"], "equipment_notes": "",
           "booking_status": "host_reserved", "payment_mode": "pay_organizer", "price_minor": 2000, "currency": "GEL",
-          "cancellation_note": "", "waitlist_enabled": false, "payment_instructions": "Cash",
+          "cancellation_note": "", "waitlist_enabled": false, "auto_accept": true, "payment_instructions": "Cash",
           "external_group_type": "telegram", "external_group_url": "https://t.me/+AbC", "participant_count": 2,
           "locked": true, "editable": true, "published_at": "2026-11-10T12:00:00.123+00:00", "cancelled_at": null,
           "cancel_reason": null, "updated_at": "2026-11-10T12:00:00.123+00:00"}}
@@ -90,6 +91,7 @@ struct EventAuthoringTests {
         #expect(draft.venue == .listed(id: "v1", name: "Vake pitch", address: "Chavchavadze Ave", lat: 41.71, lng: 44.75))
         #expect(draft.groupLink == "https://t.me/+AbC")
         #expect(draft.paymentMode == .payOrganizer)
+        #expect(draft.autoAccept)
     }
 
     @Test func draftsMayHaveNoVenueOrTimes() throws {
@@ -104,6 +106,7 @@ struct EventAuthoringTests {
         let event = try APIClient.decoder.decode(HostEvent.self, from: data)
         #expect(event.isDraft)
         #expect(EventDraft(event).venue == nil)
+        #expect(!EventDraft(event).autoAccept, "an event saved before ticket 21 keeps host approval")
     }
 
     @Test func priceInputUsesMinorUnits() {

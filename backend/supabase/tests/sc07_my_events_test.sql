@@ -38,7 +38,7 @@ declare id uuid;
 begin
   id := (public.api_event_create(jsonb_build_object(
     'title', 'Football ' || name, 'description', 'Friendly five-a-side, all levels welcome.',
-    'sport_id', 'football', 'city_id', 'tbilisi',
+    'sport_id', 'football', 'city_id', 'tbilisi', 'auto_accept', false,  -- the host approves (ticket 21)
     'venue', jsonb_build_object('name', 'Vake Park pitch', 'address', 'Chavchavadze Ave', 'lat', 41.71, 'lng', 44.75),
     'start_at', pg_temp.at(hours), 'end_at', pg_temp.at(hours + 2), 'capacity', 6,
     'event_languages', jsonb_build_array('en'), 'payment_mode', 'free', 'price_minor', 0) || extra,

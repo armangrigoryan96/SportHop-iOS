@@ -72,14 +72,15 @@ struct PeoplePage: Equatable, Sendable {
     let nextCursor: String?
 }
 
-/// Body of `PUT /v1/me/people`. Dates are local calendar days (`yyyy-MM-dd`).
+/// Body of `PUT /v1/me/people`. `cityID` is a stay in another city (nil = listed at home); the
+/// dates go with the stay and are local calendar days (`yyyy-MM-dd`).
 struct PeopleSetting: Codable, Equatable, Sendable {
     var visible: Bool
     var cityID: String?
     var from: String?
     var until: String?
 
-    static let off = PeopleSetting(visible: false)
+    static let shown = PeopleSetting(visible: true)
 
     enum CodingKeys: String, CodingKey {
         case visible, from, until

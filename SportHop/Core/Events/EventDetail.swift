@@ -62,12 +62,14 @@ struct EventDetail: Decodable, Equatable, Sendable {
         let role: String
         /// Host view of an accepted player only.
         let attendance: AttendanceStatus?
+        /// Level in the event's sport (beginner, intermediate, advanced), if set.
+        var level: String?
 
         var id: String { userID }
         var isHost: Bool { role == "host" }
 
         enum CodingKeys: String, CodingKey {
-            case role, attendance
+            case role, attendance, level
             case userID = "user_id"
             case displayName = "display_name"
             case photoID = "photo_id"
@@ -130,6 +132,10 @@ struct EventDetail: Decodable, Equatable, Sendable {
     let bookingStatus: BookingStatus
     let capacity: Int
     let waitlistEnabled: Bool
+    /// Players take a free place at once (ticket 21); nil or false: the host accepts requests.
+    let autoAccept: Bool?
+    /// False: the host organises without playing and takes no place (ticket 22).
+    let hostPlays: Bool?
     let status: Status
     let participantCount: Int
     let spotsLeft: Int
@@ -158,6 +164,8 @@ struct EventDetail: Decodable, Equatable, Sendable {
         case paymentMode = "payment_mode"
         case bookingStatus = "booking_status"
         case waitlistEnabled = "waitlist_enabled"
+        case autoAccept = "auto_accept"
+        case hostPlays = "host_plays"
         case participantCount = "participant_count"
         case spotsLeft = "spots_left"
         case equipmentNotes = "equipment_notes"
